@@ -608,6 +608,11 @@ Functional edits made inside V8 (all in `linear/index.html`):
 - **Content (Send email)**: the reply toolbar sits inside the writing box via
   the `cbar` hook (`data-rt`, skin 43).
 - **Search highlight** in every list popup is yellow (`SEARCH_MARK`, `#FDE68A`).
+- **List popup spacing / tint** (shared `Popover`, user 2026-12-08): the FIRST
+  group header sits right under the title (`pt-0`, later headers `pt-2.5`,
+  all `pb-0.5`); the selected row is a light blue tint (13% active / 8%
+  idle, was 24 / 14%). Applies to every list popup (Wait for…, Add, trigger
+  menu…), on purpose, so they stay alike.
 - **Record-update triggers** (activity covers every module that has it —
   `ACTIVITY` entries carry `mods`; `ACT_MODULES` = ITSM + assets + Asset
   Movement + User + User Leave; the activity list is filtered by the picked
@@ -662,6 +667,15 @@ Functional edits made inside V8 (all in `linear/index.html`):
   - cron "on a custom schedule" + a white card under it (`data-nf=
     "cron-card"`, `cronPlain()`); the popup has a live reading + the
     crontab.guru link (Popover `below:"cron"`).
+  Time and start date are TWO blanks ("at {time} starting from {date}", user
+  2026-12-08 — was one "a date and time" `start` blank); Once's "once" is the
+  `sched` blank itself (`SCHED_ALL` = Once + `SCHED_OPTS`; picking switches the
+  row between `once` and `__period`, keeping records / time / date).
+  **Switching a record event ↔ a schedule with steps after the trigger asks
+  first** (`commitTrigger`): "Switch to a schedule? / Switch to a record
+  event?" · "N steps after the trigger will be removed." · Remove steps / Keep
+  trigger; one Undo restores trigger + steps (undo/redo also end the guided
+  chain).
   Display text for blanks comes from `triggerView(t).disp` via `trigVals()`.
   Every special blank opens through `openTrigBlank()` (both
   `pickTriggerSlot` and `advanceTrigger` — add new sentinels there) with

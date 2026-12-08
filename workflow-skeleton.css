@@ -293,3 +293,105 @@
   .ld-pk{display:none;}
   .ldb{opacity:1;}
 }
+
+/* ── Reshape skeletons 8 · 9 · 10 (user 2026-11-21; workflow-reshape.js). Inspired by opendashboards.com: the same few
+   skeleton steps keep re-forming workflow shapes — they slide, swap, resize; connectors bend with them (CSS `d`).
+   html.skel-re hides every other skeleton / loader; .rs is built by the JS inside .nskel and .lskel. */
+.skel-re .nskel .ns-flow,.skel-re .nskel .ns-load{display:none !important;}   /* Node view only — Linear keeps step by step */
+.rs{--rs-ease:cubic-bezier(.7,0,.2,1);--rs-t:.52s;position:relative;transition:width var(--rs-t) var(--rs-ease),height var(--rs-t) var(--rs-ease);}
+.rs.rs-still,.rs.rs-still *{transition:none !important;}
+.rs-n{position:absolute;left:50%;top:50%;transform:translate(-50%,-56%);}
+.rs-l{margin:0 auto;}
+.rs-lines{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;}
+.rs-edge{fill:none;stroke:var(--sk-line,#dbe2ea);stroke-width:1.6;stroke-linecap:round;
+  transition:d var(--rs-t) var(--rs-ease),opacity .35s ease;}
+.rs-l .rs-edge{stroke-width:2;}
+.rs-edge.off{opacity:0;}
+.rs-step{position:absolute;box-sizing:border-box;
+  transition:left var(--rs-t) var(--rs-ease),top var(--rs-t) var(--rs-ease),width var(--rs-t) var(--rs-ease),height var(--rs-t) var(--rs-ease),opacity .45s ease,transform var(--rs-t) var(--rs-ease);}
+.rs-step.off{opacity:0;transform:scale(.92);}
+.rs-step .sk{display:block;}
+/* Node view card */
+.rs-n .rs-step{background:var(--sk-card,#fff);border:1px solid var(--sk-border,#e3e9f0);border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:9px;overflow:visible;}
+.rs-n .rs-tag{position:absolute;left:0;top:-24px;width:64px;height:18px;border-radius:9px;transition:width var(--rs-t) var(--rs-ease);}
+.rs-n .rs-step[data-k="trig"] .rs-tag{width:52px;} .rs-n .rs-step[data-k="cond"] .rs-tag{width:58px;} .rs-n .rs-step[data-k="wait"] .rs-tag{width:44px;} .rs-n .rs-step[data-k="br"] .rs-tag{width:56px;}
+.rs-n .rs-top{display:flex;align-items:center;gap:8px;}
+.rs-n .rs-ic{width:24px;height:24px;border-radius:6px;flex-shrink:0;}
+.rs-n .rs-t1{height:10px;border-radius:5px;width:58%;transition:width var(--rs-t) var(--rs-ease);}
+.rs-n .rs-step[data-k="wait"] .rs-t1{width:46%;} .rs-n .rs-step[data-k="merge"] .rs-t1{width:40%;}
+.rs-n .rs-row{display:flex;align-items:center;gap:8px;overflow:hidden;max-height:0;opacity:0;
+  transition:max-height var(--rs-t) var(--rs-ease),opacity .4s ease;}
+.rs-n .rs-chip{height:16px;width:30px;border-radius:8px;flex-shrink:0;} .rs-n .rs-bar{height:22px;border-radius:6px;flex:1;}
+.rs-n .rs-box{height:0;border-radius:6px;opacity:0;transition:height var(--rs-t) var(--rs-ease),opacity .4s ease;}
+.rs-n .rs-step[data-k="cond"] .rs-row,.rs-n .rs-step[data-k="br"] .rs-row.r1{max-height:24px;opacity:1;}
+.rs-n .rs-step[data-k="act"] .rs-box{height:22px;opacity:1;} .rs-n .rs-step[data-k="trig"] .rs-box{height:10px;opacity:1;width:44%;}
+/* Linear view row */
+.rs-l .rs-step{display:flex;flex-direction:column;gap:10px;}
+.rs-l .rs-mk{position:absolute;left:-23px;top:12px;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid var(--sk-line,#dbe2ea);}
+.rs-l .rs-step[data-k="trig"] .rs-mk{border-color:#c5d6e8;} .rs-l .rs-step[data-k="cond"] .rs-mk,.rs-l .rs-step[data-k="br"] .rs-mk{border-radius:2px;transform:rotate(45deg);}
+.rs-l .rs-line{display:flex;align-items:center;gap:8px;height:34px;}
+.rs-l .rs-pill{width:46px;height:22px;border-radius:6px;flex-shrink:0;transition:width var(--rs-t) var(--rs-ease);}
+.rs-l .rs-step[data-k="cond"] .rs-pill,.rs-l .rs-step[data-k="br"] .rs-pill{width:30px;}
+.rs-l .rs-w1,.rs-l .rs-w2,.rs-l .rs-w3{height:12px;border-radius:6px;transition:width var(--rs-t) var(--rs-ease);}
+.rs-l .rs-w1{width:22%;} .rs-l .rs-w2{width:14%;} .rs-l .rs-w3{width:26%;}
+.rs-l .rs-step[data-k="trig"] .rs-w3{width:12%;} .rs-l .rs-step[data-k="cond"] .rs-w1{width:16%;} .rs-l .rs-step[data-k="cond"] .rs-w3{width:20%;}
+.rs-l .rs-step[data-k="wait"] .rs-w2{width:8%;} .rs-l .rs-step[data-k="wait"] .rs-w3{width:16%;}
+.rs-l .rs-card{display:flex;align-items:center;gap:10px;max-width:390px;height:0;opacity:0;overflow:hidden;box-sizing:border-box;
+  background:var(--sk-card,#fff);border:1px solid var(--sk-border,#e3e9f0);border-radius:10px;padding:0 12px;
+  transition:height var(--rs-t) var(--rs-ease),opacity .4s ease;}
+.rs-l .rs-step[data-k="act"] .rs-card,.rs-l .rs-step[data-k="merge"] .rs-card{height:52px;opacity:1;}
+.rs-l .rs-step[data-k="merge"] .rs-card{height:22px;border-style:dashed;margin-top:-6px;}
+.rs-l .rs-cic{width:28px;height:28px;border-radius:7px;flex-shrink:0;} .rs-l .rs-cl{height:10px;width:40%;border-radius:5px;} .rs-l .rs-cb{height:10px;width:16%;border-radius:5px;margin-left:auto;}
+/* the quiet status pill (their "Crunching the numbers") */
+.rs-status{position:absolute;left:50%;bottom:-46px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:7px;white-space:nowrap;
+  font:500 12px/1 Inter,Poppins,system-ui,sans-serif;color:#7b8fa5;background:#fff;border:1px solid #e3e9f0;border-radius:999px;padding:7px 12px;box-shadow:0 4px 14px -8px rgba(29,42,62,.25);}
+.rs-status i{width:11px;height:11px;border-radius:50%;border:2px solid #d5e3f1;border-top-color:#3d8bd0;animation:rsSpin .8s linear infinite;}
+@keyframes rsSpin{to{transform:rotate(360deg);}}
+.rs-l .rs-status{bottom:auto;top:calc(100% + 6px);}
+@media (prefers-reduced-motion: reduce){ .rs *,.rs{transition:none !important;} .rs-status i{animation:none;} }
+/* Node view reshape: same bone contrast as the Linear skeleton, so the moving steps read clearly on the dotted canvas */
+.rs-n{--sk-base:#e9eef4;--sk-deep:#dfe6ee;--sk-soft:#f0f3f7;--sk-border:#e1e8f0;}
+.rs-n .sk{background-color:var(--sk-base);} .rs-n .sk.deep{background-color:var(--sk-deep);} .rs-n .sk.soft{background-color:var(--sk-soft);}
+.rs-n .rs-step{box-shadow:0 1px 2px rgba(29,42,62,.04);} .rs-n .rs-edge{stroke:#cfd9e4;}
+/* Node view reshape cards = the real skeleton cards (user 2026-11-21): pill 6px above; icon + title, then a faint
+   description line for a plain step; IF / Else and Branch carry their two chip + bar rows instead (spread like .ns-card) */
+.rs-n .rs-step{padding:8px;gap:10px;}
+.rs-n .rs-tag{top:-29px;height:23px;border-radius:12px;width:52px;}
+.rs-n .rs-step[data-k="trig"] .rs-tag{width:56px;} .rs-n .rs-step[data-k="cond"] .rs-tag,.rs-n .rs-step[data-k="br"] .rs-tag{width:62px;}
+.rs-n .rs-t1{height:10px;width:118px;} .rs-n .rs-step[data-k="cond"] .rs-t1,.rs-n .rs-step[data-k="br"] .rs-t1{width:96px;}
+.rs-n .rs-step[data-k="wait"] .rs-t1{width:90px;} .rs-n .rs-step[data-k="merge"] .rs-t1{width:80px;}
+.rs-n .rs-desc{height:8px;width:150px;margin-left:32px;border-radius:4px;opacity:1;transition:opacity .35s ease,height var(--rs-t) var(--rs-ease);}
+.rs-n .rs-step[data-k="cond"] .rs-desc,.rs-n .rs-step[data-k="br"] .rs-desc{height:0;opacity:0;}
+.rs-n .rs-box{display:none !important;}
+.rs-n .rs-step[data-k="cond"],.rs-n .rs-step[data-k="br"]{justify-content:space-between;padding-bottom:14px;}
+.rs-n .rs-step[data-k="cond"] .rs-row,.rs-n .rs-step[data-k="br"] .rs-row{max-height:28px;opacity:1;}
+.rs-n .rs-bar{height:28px;}
+/* IF / Else = the real node card (user 2026-11-21): an IF row (chip + condition bar) and an Else row (chip only), each with
+   its own port dot on the right edge; its connectors leave from those rows and carry an Is True / Is False pill.
+   Fixed row positions (IF centre 70px, Else 108px) so the JS can start each connector at its row. */
+.rs-n .rs-step[data-k="cond"]{justify-content:flex-start;}
+.rs-n .rs-step[data-k="cond"] .rs-row.r1{margin-top:14px;}
+.rs-n .rs-step[data-k="cond"] .rs-row.r2 .rs-bar{display:none;}
+.rs-n .rs-step[data-k="cond"] .rs-desc{display:none;}
+.rs-n .rs-step[data-k="cond"] .rs-row.r1 .rs-chip{width:24px;}
+.rs-n .rs-step[data-k="cond"] .rs-row.r2 .rs-chip{width:40px;}
+.rs-n .rs-row{position:relative;overflow:visible;}
+.rs-n .rs-step[data-k="cond"] .rs-row::after{content:"";position:absolute;right:-14px;top:50%;width:9px;height:9px;margin-top:-5px;border-radius:50%;background:#fff;border:1.6px solid #cfd9e4;}
+.rs-etag{position:absolute;width:52px;height:20px;border-radius:10px;opacity:0;pointer-events:none;box-sizing:border-box;
+  transition:left var(--rs-t) var(--rs-ease),top var(--rs-t) var(--rs-ease),opacity .3s ease;}
+.rs-etag.on{opacity:1;} .rs-etag.t,.rs-etag.f{background:#f0f3f7;border:1px solid #e1e8f0;} .rs-etag.f{width:56px;}   /* gray, like every other bone (user 2026-11-21) */
+.rs-l .rs-etag{display:none;}
+/* plain steps: the folded IF rows take no room (they'd add their flex gap), so the description line sits under the title */
+.rs-n .rs-step:not([data-k="cond"]):not([data-k="br"]) .rs-row{display:none;}
+.rs-n .rs-step[data-k="trig"]{justify-content:flex-start;}
+
+/* Branch in the Node view reshape (user 2026-11-21) = the real Branch node: a plain card (pill, icon, title, description);
+   its lanes are separate LANE cards — no pill tag, icon + "Branch N" title, then a filled condition box — fanning out of it */
+.rs-n .rs-lbox{display:none;height:22px;border-radius:6px;}
+.rs-n .rs-step[data-k="br"] .rs-row{display:none !important;}
+.rs-n .rs-step[data-k="br"] .rs-desc{height:8px;opacity:1;}
+.rs-n .rs-step[data-k="br"]{justify-content:flex-start;padding-bottom:8px;}
+.rs-n .rs-step[data-k="lane"] .rs-tag{opacity:0;}
+.rs-n .rs-step[data-k="lane"] .rs-desc{display:none;}
+.rs-n .rs-step[data-k="lane"] .rs-lbox{display:block;}
+.rs-n .rs-step[data-k="lane"] .rs-t1{width:84px;}

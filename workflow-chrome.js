@@ -170,8 +170,8 @@
       + `</div>`
       /* Simple | Node — centred on the bar, independent of the breadcrumb and actions */
       + `<div class="viewswitch" id="viewSwitch">`
-        + `<button class="vs-btn" type="button" data-view="simple">${svg('simple')}Linear</button>`
-        + `<button class="vs-btn active" type="button" data-view="node">${svg('nodes')}Node</button>`
+        + `<button class="vs-btn active" type="button" data-view="simple">${svg('simple')}Linear</button>`
+        + `<button class="vs-btn" type="button" data-view="node">${svg('nodes')}Node</button>`
       + `</div>`
       + `<div class="pagebar-right">`
         /* Email recipients + Tags designs were FINALISED on 1.2 (user 2026-10-19) — their version switches are gone */
@@ -184,10 +184,10 @@
         /* Loading skeleton FINALISED on 2 · Step by step (user 2026-11-12, Version 2) — its switch is gone; the Skeleton button still previews it */
         /* Trigger design (user 2026-11-18): 1 = two triggers (field changes · gets activity) · 2 = one sentence for both — Linear only */
         + `<label class="email-ver" id="dtRailVer" data-tip="Detach — design option"><select id="dtRailSel" aria-label="Detach design option"><option value="2">Detach 2 · Container only</option><option value="1">Detach 1 · On rails</option></select></label>`
-        + `<label class="email-ver" id="trigVer" data-tip="Record-update trigger — design option"><select id="trigVerSel" aria-label="Trigger design option"><option value="1">Trigger 1 · Two triggers</option><option value="2">Trigger 2 · One sentence</option></select></label>`
+        + `<label class="email-ver" id="trigVer" hidden data-tip="Record-update trigger — design option"><select id="trigVerSel" aria-label="Trigger design option"><option value="1">Trigger 1 · Two triggers</option><option value="2">Trigger 2 · One sentence</option></select></label>`
         /* Skeleton 4 · Loader brought back for review (user 2026-11-18) — Step by step stays the default */
-        + `<label class="email-ver skel-ver" id="skelVer" data-tip="Loading skeleton — design option"><select id="skelVerSel" aria-label="Loading skeleton design option"><option value="2">Skeleton 2 · Step by step</option><option value="4">Loader 4 · Run</option><option value="5">Loader 5 · Packet</option><option value="6">Loader 6 · Build</option><option value="7">Loader 7 · Ring</option></select></label>`
-        + `<button class="btn-outline skel-btn" id="skelBtn" type="button" aria-pressed="false" data-tip="Preview the loading skeleton of this view">Skeleton</button>`
+        + `<label class="email-ver skel-ver" id="skelVer" hidden data-tip="Loading skeleton — design option"><select id="skelVerSel" aria-label="Loading skeleton design option"><option value="2">Skeleton 2 · Step by step</option><option value="4">Loader 4 · Run</option><option value="5">Loader 5 · Packet</option><option value="6">Loader 6 · Build</option><option value="7">Loader 7 · Ring</option></select></label>`
+        + `<button class="cbtn bordered skel-btn" id="skelBtn" type="button" aria-pressed="false" aria-label="Loading preview" data-tip="Loading preview — pick a version"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3 2" opacity=".55"/></svg></button>`
         + `<div class="enable-row"><span>Enabled</span>`
           + `<button class="switch on" id="enableSw" role="switch" aria-checked="true"><span>ON</span><i></i></button></div>`
         + `<button class="btn-outline" id="runHistBtn" data-tip="Run history&nbsp;&nbsp;read-only while open" hidden>${svg('activity')}Run history<span class="run-badge" id="runBadge" hidden></span></button>`
@@ -511,13 +511,26 @@
     const skelBtn = $('#skelBtn');
     const syncSkel = () => skelBtn.setAttribute('aria-pressed', String(document.documentElement.classList.contains('skel-hold')));
     syncSkel();
-    skelBtn.addEventListener('click', () => { document.documentElement.classList.toggle('skel-hold'); syncSkel(); window.SkelV2 && SkelV2.restart(); });
+    const SKEL_VERS = [['2','Skeleton 2 · Step by step'],['4','Loader 4 · Run'],['5','Loader 5 · Packet'],['6','Loader 6 · Build'],['7','Loader 7 · Ring'],['8','Reshape · shape shifts'],['10','Grow · builds out']];
+    skelBtn.addEventListener('click', () => {
+      const held = document.documentElement.classList.contains('skel-hold'), cur = $('#skelVerSel').value;
+      WFPop.open({ anchor: skelBtn, noSearch:true, menu:true, width:236, align:'end', title:'Loading preview', selected: held ? cur : undefined,
+        items: [ ...SKEL_VERS.map(([v, l]) => ({ id:v, label:l, sub: v === '2' ? 'Default' : '' })),
+                 ...(held ? [{ id:'off', label:'Stop preview' }] : []) ],
+        onPick(i){
+          if(i.id === 'off'){ document.documentElement.classList.remove('skel-hold'); syncSkel(); return; }
+          const sel = $('#skelVerSel'); if(![...sel.options].some(o => o.value === i.id)) sel.add(new Option(i.id, i.id)); sel.value = i.id; window.SkelV2 && SkelV2.set(i.id);
+          document.documentElement.classList.add('skel-hold'); syncSkel(); window.SkelV2 && SkelV2.restart();
+        } });
+    });
     const drSel = $('#dtRailSel');
     drSel.addEventListener('change', () => linearSend({ wf:'dtrail', v: drSel.value }));
     const tvSel = $('#trigVerSel');
     tvSel.addEventListener('change', () => linearSend({ wf:'trigver', v: tvSel.value }));
     const skSel = $('#skelVerSel');   // picking a design shows it straight away (held on screen)
     skSel.addEventListener('change', () => { window.SkelV2 && SkelV2.set(skSel.value); document.documentElement.classList.add('skel-hold'); syncSkel(); window.SkelV2 && SkelV2.restart(); });
+    /* The page opens in the Linear view (user 2026-12-07 — the developer build does too; Node is the second view) */
+    setLinear(true);
     /* Version 2 finals (user 2026-11-12): skeleton 2 · step by step, Text field B, Detach 1 · Panel — no switches */
     const pvSel = $('#popVerSel');
     pvSel.value = '1';   // Popup switch hidden (user 2026-11-05): V1 always

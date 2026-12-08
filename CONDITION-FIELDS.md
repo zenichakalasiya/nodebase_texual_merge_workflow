@@ -255,3 +255,23 @@ The Incident keys plus **service catalog**. Where a key exists on both, its valu
   - there's no *is empty / is not empty*, *is between*, *exactly next / last* or *Match All*
   - the "must contain" tags operator exists only on Incident / Service Request
   - details in OPERATORS.md §H
+
+## Added 2 Dec 2026 — fields the developer's build had and ours didn't
+
+Added to the Linear view (`linear/index.html`) on our own value types and in our own wording. The tables above
+were not rewritten; this list is what's new.
+
+- **Request / Incident / Service Request** (`REQUEST_EXTRA_COND`):
+  - **List:** location · department · vendor · requester's location · requester's manager · created by · first response by · resolved by · closed by · request type · template · service category · support level · response escalation level · resolution escalation level · incoming mailbox · Facebook Messenger account
+  - **Text:** cc emails
+  - **Single choice:** an attachment (present / missing) · spam · VIP request · overdue · first time contact resolution · feedback received · OLA violated (all Yes / No) · first response status · resolution status (Within SLA / Violated)
+  - **Number:** number of tasks · number of interactions · number of requester interactions
+  - **Number, durations in hours** (the unit is in the field name, e.g. "hours since resolved is greater than 24"): hours since the requester replied · since the last interaction · since created · since opened · since resolved · since closed · since overdue · until due · the first response is overdue · since the first response went overdue · until the first response is due · elapsed · to first response · to resolve · to close · feedback has been pending · approval has been pending
+  - **Date:** created date · resolved date · closed date
+  - **Left out on purpose:** "created time" (same as created date), "request age" (= our "hours open"), "requester - new text area" (a sample custom field on the developer's server)
+- **Hardware / Software / Non-IT Asset** now each have their own list (`HARDWARE_COND`, `SOFTWARE_COND`, `NONIT_COND` = the shared asset list + extras):
+  - **Hardware:** description · an attachment · approval status · checker approval status · origin · asset group · IP address · host name · MAC address · movement status · last barcode / QR scan by · last barcode / QR scan date · created by · last warranty sync date · warranty start date · audit date · last agent sync date · geo location tracking · geo location preference · last geo location sync · hours approval has been pending · created date · IP range
+  - **Software:** description · an attachment · origin · asset group · software type · software category · last barcode / QR scan by / date · created by · support status · release date · end of active support date · end of life date · end of extended support date · long term support date · created date · days of active support left · days of extended support left
+  - **Non-IT:** description · an attachment · approval status · checker approval status · origin · asset group · movement status · last barcode / QR scan by / date · created by · warranty start date · audit date · hours approval has been pending · created date
+- **CMDB** (`CMDB_EXTRA_COND`): description · an attachment · origin · product · MAC address · approval status · CI group · created by · last warranty sync date · serial number · manufacturer · last agent sync date · hours approval has been pending · created date · IP range
+- Pick-list values for all of these are sample data.

@@ -1,3 +1,4 @@
+
 # Branching: how to sync the textual and node-based models
 
 Two agents were briefed to argue opposite sides of the multi-way branching

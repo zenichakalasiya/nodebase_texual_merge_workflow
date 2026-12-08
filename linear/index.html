@@ -140,6 +140,9 @@
   [data-nf="st-helppop"]{ display:none !important; }
   [data-nf="st-helpflow"]{ display:none; }
   [data-nf="st"]:has(> div > div > span.group\/help:hover) > [data-nf="st-helpflow"]{ display:block; }
+  /* one help card at a time: while a picker / popup is open, its own help rail speaks — the step's in-flow card stays
+     hidden even if the pointer rests on the pill (user 2026-12-07, review "two help cards") */
+  html:has([data-pop-root]) [data-nf="st-helpflow"]{ display:none !important; }
   .slot{ display:inline; text-decoration-line:underline; text-decoration-style:dashed; text-decoration-thickness:1.5px; text-underline-offset:5px; text-decoration-skip-ink:none; text-decoration-color:var(--faint); }
   .slot:hover, .slot:focus, .slot:focus-visible{ text-decoration-style:solid; outline:none; }
   /* clause sentence as a continuous INLINE flow: field/op/value read as one wrapping run, so wrapped lines (incl.
@@ -310,10 +313,66 @@ const cronPlain = (x) => { const p = String(x||"").trim().split(/\s+/); if (p.le
   let out = (/^\d+$/.test(mi) && /^\d+$/.test(h)) ? "At "+h.padStart(2,"0")+":"+mi.padStart(2,"0") : mi.startsWith("*/") ? "Every "+mi.slice(2)+" minutes" : h.startsWith("*/") ? "Every "+h.slice(2)+" hours" : "At custom times";
   if (wd!=="*") out += ", " + wd.split(",").map(r => r.includes("-") ? r.split("-").map(n=>DN[+n%7]||n).join(" to ") : (DN[+r%7]||r)).join(", ");
   if (dm!=="*") out += ", on day "+dm; if (mo!=="*") out += ", in month "+mo; return out; };
+const p2 = (n) => String(n).padStart(2,"0");
+const ymdOf = (d) => d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
+const MON_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const time12 = (t) => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return ((h%12)||12) + ":" + p2(m) + " " + (h<12 ? "AM" : "PM"); };
+const dateLong = (d) => { if (!d) return ""; const [y, m, dd] = d.split("-").map(Number); return MON_SHORT[m-1] + " " + dd + ", " + y; };
+// a Start At value = "YYYY-MM-DDTHH:MM" (one field, like the real product's Start At) → "Nov 30, 2026 · 9:00 AM"
+const startText = (v) => !v ? null : dateLong(v.slice(0,10)) + (v.length > 10 ? " · " + time12(v.slice(11,16)) : "");
+function DateTimePicker({ value, onApply }) {
+  const now = new Date(), today = ymdOf(now);
+  const [date, setDate] = React.useState(value ? value.slice(0,10) : null);
+  const [time, setTime] = React.useState(value && value.length > 10 ? value.slice(11,16) : null);
+  const base = date ? new Date(date+"T00:00") : now;
+  const [view, setView] = React.useState({ y: base.getFullYear(), m: base.getMonth() });
+  const slotsRef = React.useRef(null);
+  // open the time list on the picked time (or 9:00 AM) — after the popover has been placed
+  React.useEffect(() => { let n = 0, id; const go = () => { const box = slotsRef.current; if (!box) return; const on = box.querySelector('[aria-pressed="true"]') || box.querySelector('[data-t="09:00"]');
+    if (on && box.clientHeight) box.scrollTop += on.getBoundingClientRect().top - box.getBoundingClientRect().top - 4; else if (n++ < 10) id = requestAnimationFrame(go); };
+    id = requestAnimationFrame(go); return () => cancelAnimationFrame(id); }, []);
+  const first = new Date(view.y, view.m, 1), lead = first.getDay(), dim = new Date(view.y, view.m+1, 0).getDate();
+  const canPrev = view.y > now.getFullYear() || (view.y === now.getFullYear() && view.m > now.getMonth());
+  const step = (d) => setView(v => { const n = new Date(v.y, v.m + d, 1); return { y:n.getFullYear(), m:n.getMonth() }; });
+  const cells = [...Array(lead).fill(null), ...Array.from({length:dim}, (_, i) => i+1)];
+  const slots = Array.from({length:48}, (_, i) => p2(Math.floor(i/2)) + ":" + (i%2 ? "30" : "00"));
+  const box = (on, dis) => ({ border:"1px solid " + (on ? "var(--accent)" : "var(--border)"), color: dis ? "var(--faint)" : on ? "var(--accent)" : "var(--ink-mid)",
+    background: on ? "var(--accent-bg, #eaf3fb)" : undefined, opacity: dis ? .45 : 1, cursor: dis ? "default" : "pointer" });
+  const ok = !!(date && time);
+  return (
+    <div data-nf="dtp" className="px-3 pb-3">
+      <div className="flex items-center justify-between pt-1 pb-2">
+        <button type="button" aria-label="Previous month" disabled={!canPrev} onClick={()=>step(-1)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[var(--pop-hover)]" style={{ border:"1px solid var(--border)", opacity: canPrev ? 1 : .35 }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <span className="text-[length:var(--fs-13)] font-semibold" style={{ color:"var(--text)" }}>{["January","February","March","April","May","June","July","August","September","October","November","December"][view.m]} {view.y}</span>
+        <button type="button" aria-label="Next month" onClick={()=>step(1)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[var(--pop-hover)]" style={{ border:"1px solid var(--border)" }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+      </div>
+      <div className="grid gap-1.5" style={{ gridTemplateColumns:"repeat(7, minmax(0, 1fr))" }}>
+        {["Su","Mo","Tu","We","Th","Fr","Sa"].map(d => <span key={d} className="text-center text-[length:var(--fs-11)] pb-0.5" style={{ color:"var(--faint)" }}>{d}</span>)}
+        {cells.map((d, i) => { if (!d) return <span key={"b"+i} />; const ds = view.y+"-"+p2(view.m+1)+"-"+p2(d), past = ds < today, on = ds === date;
+          return <button key={ds} type="button" disabled={past} aria-pressed={on} aria-label={dateLong(ds)} onClick={()=>setDate(ds)}
+            className={"h-8 rounded-md text-[length:var(--fs-12)] transition-colors " + (past ? "" : "hover:bg-[var(--pop-hover)] ") + (ds===today ? "font-bold" : "font-medium")} style={box(on, past)}>
+            {d}{ds===today && !on && <span className="block mx-auto -mt-0.5 w-1 h-1 rounded-full" style={{ background:"var(--accent)" }}/>}</button>; })}
+      </div>
+      <div className="mt-3 mb-1.5 text-[length:var(--fs-11)]" style={{ color:"var(--muted)" }}>Time *</div>
+      <div ref={slotsRef} className="grid gap-1.5 overflow-y-auto pr-0.5" style={{ gridTemplateColumns:"repeat(4, minmax(0, 1fr))", maxHeight:"118px" }}>
+        {slots.map(t => <button key={t} type="button" data-t={t} aria-pressed={t===time} onClick={()=>setTime(t)}
+          className="h-8 rounded-md text-[length:var(--fs-115)] font-medium whitespace-nowrap hover:bg-[var(--pop-hover)] transition-colors" style={box(t===time, false)}>{time12(t)}</button>)}
+      </div>
+      <div className="flex items-center gap-2 mt-2.5">
+        <label className="text-[length:var(--fs-11)] shrink-0" style={{ color:"var(--muted)" }}>Exact</label>
+        <input type="time" aria-label="Exact time" value={time || ""} onChange={e=>setTime(e.target.value || null)}
+          className="h-8 rounded-md px-2 text-[length:var(--fs-12)] outline-none w-[110px]" style={{ border:"1px solid var(--border2)", background:"var(--panel)", color:"var(--text)" }}/>
+        <span className="flex-1 min-w-0 truncate text-right text-[length:var(--fs-11)]" style={{ color:"var(--muted)" }}>{date ? dateLong(date) : "Pick a day"}{time ? " · " + time12(time) : ""}</span>
+        <button type="button" data-nf="spec-apply" disabled={!ok} onClick={()=>ok && onApply(date+"T"+time)}
+          className="rounded-md px-3.5 h-8 text-[length:var(--fs-12)] font-semibold shrink-0" style={{ background:"var(--accent)", color:"#fff", opacity: ok ? 1 : .55 }}>Apply</button>
+      </div>
+    </div>); }
 const PERIODIC_RECS = ["Requests","Incidents","Service Requests","Problems","Changes","Releases","Hardware Assets","Software Assets","CIs","Users","Tasks"];
 
-const PLACEHOLDER = { days:"which days", months:"month", sched:"how often", iv:"how often", cron:"cron expression", act:"new activity", what:"an update", sub:"which", module:"record", field:"field", value:"a value", change:"updated", from:"any", to:"a value", cadence:"how often", prec:"records",
-  weekday:"a weekday", dom:"a day", time:"a time", date:"a date" };
+const PLACEHOLDER = { start:"a date and time", /* time / date are separate blanks again (2026-12-08) */ days:"which days", months:"month", sched:"how often", iv:"how often", cron:"cron expression", act:"new activity", what:"an update", sub:"which", module:"record", field:"field", value:"a value", change:"updated", from:"any", to:"a value", cadence:"how often", prec:"records",
+  weekday:"a weekday", dom:"which day", time:"a time", date:"a date" };
 
 const TRIGGER_TYPES = [
   { id:"created",       tpl:"a {module} is created",           slots:{ module:TRIGGER_MODULES } },
@@ -802,6 +861,8 @@ const SCHED_OPTS = [
   { id:"every month", label:"Monthly" },
   { id:"every",       label:"Interval",      sub:"every N minutes / hours / days" },
   { id:"on a custom schedule", label:"Custom (cron)", sub:"a cron expression" } ];
+// + Once, offered once a schedule is set — picking it turns the trigger into Once and back (user 2026-12-08)
+const SCHED_ALL = [ { id:"once", label:"Once" }, ...SCHED_OPTS ];
 // search still finds each schedule by name; picking one makes the same __period trigger, schedule pre-filled
 const PERIOD_FLAT = [
   { id:"p:hourly",  typeId:"__period", vals:{ sched:"every", iv:"1 hour" }, label:"Hourly",  icon:I.repeat, keywords:"hourly every hour periodic schedule recurring repeat" },
@@ -1100,21 +1161,26 @@ function triggerView(trigger) {
   // time-based triggers (2026-07-10 rework): five clear cadences, each a PROPER sentence (replaces the old
   // "date is reached" + nested "every time period" cadence picker). Once has a date AND time.
   const PR = {key:"prec",options:PERIODIC_RECS};   // record first, then the schedule (user 2026-11-20)
-  if (id==="once")    return { tpl:"for {prec} once on {date} at {time}",              slots:[PR,{key:"date",options:"__date"},{key:"time",options:"__time"}] };
+  // sentences = the "Periodic Trigger Sentences" artifact (user 2026-12-08): "at {time}" and "starting from {date}" are
+  // two blanks (was one "a date and time" blank), and "once" is the schedule blank itself — its list switches Once ↔
+  // every day / week / month / interval / custom.
+  const TM = {key:"time",options:"__time"}, DT = {key:"date",options:"__date"};
+  const TD = { time: v.time ? time12(v.time) : null, date: v.date ? dateLong(v.date) : null };
+  if (id==="once")    return { tpl:"for {prec} {sched} on {date} at {time}", slots:[PR,{key:"sched",options:SCHED_ALL},DT,TM], disp:{ ...TD, sched:"once" } };
   if (id==="hourly")  return { tpl:"for {prec} every hour",                            slots:[PR] };
   if (id==="daily")   return { tpl:"for {prec} every day at {time}",                   slots:[PR,{key:"time",options:"__time"}] };
   if (id==="weekly")  return { tpl:"for {prec} every week on {weekday} at {time}",     slots:[PR,{key:"weekday",options:WEEKDAYS},{key:"time",options:"__time"}] };
   if (id==="monthly") return { tpl:"for {prec} every month on day {dom} at {time}",    slots:[PR,{key:"dom",options:"__dom"},{key:"time",options:"__time"}] };
-  if (id==="__period") { const S = {key:"sched",options:SCHED_OPTS}, T = {key:"time",options:"__time"}, sc = v.sched;
-    const D = {key:"date",options:"__date"};
-    if (sc==="every day")   return { tpl:"for {prec} {sched} at {time} starting from {date}",                   slots:[PR,S,T,D] };
-    if (sc==="every week")  return { tpl:"for {prec} {sched} on {days} at {time} starting from {date}",         slots:[PR,S,{key:"days",options:"__days"},T,D],
-                                     disp:{ days:daysText(v.days) }, tips:{ days:daysTip(v.days) } };
+  if (id==="__period") { const S = {key:"sched",options: v.sched ? SCHED_ALL : SCHED_OPTS}, sc = v.sched;   // Once is offered once a schedule is set (= artifact)
+    const SD = TD;
+    if (sc==="every day")   return { tpl:"for {prec} {sched} at {time} starting from {date}",           slots:[PR,S,TM,DT], disp:SD };
+    if (sc==="every week")  return { tpl:"for {prec} {sched} on {days} at {time} starting from {date}", slots:[PR,S,{key:"days",options:"__days"},TM,DT],
+                                     disp:{ ...SD, days:daysText(v.days) }, tips:{ days:daysTip(v.days) } };
     // monthly: the schedule blank reads just "every" — the months blank carries the rest ("every month (all)" / "every Jan, Feb")
-    if (sc==="every month") return { tpl:"for {prec} {sched} {months} on {dom} at {time} starting from {date}", slots:[PR,S,{key:"months",options:"__months"},{key:"dom",options:"__dom"},T,D],
-                                     disp:{ sched:"every", months:monthsText(v.months), dom:domText(v.dom) }, tips:{ months:monthsTip(v.months) }, note:skipNote(v) };
-    // interval has no time of day — its time is when the FIRST run happens (= the real product's one Start At)
-    if (sc==="every")       return { tpl:"for {prec} {sched} {iv} starting from {date} at {time}", slots:[PR,S,{key:"iv",options:"__iv"},{key:"date",options:"__date"},T] };
+    if (sc==="every month") return { tpl:"for {prec} {sched} {months} on {dom} at {time} starting from {date}", slots:[PR,S,{key:"months",options:"__months"},{key:"dom",options:"__dom"},TM,DT],
+                                     disp:{ ...SD, sched:"every", months:monthsText(v.months), dom:domText(v.dom) }, tips:{ months:monthsTip(v.months) }, note:skipNote(v) };
+    // interval: "every 30 minutes starting from {date} at {time}" — the time is the FIRST run
+    if (sc==="every")       return { tpl:"for {prec} {sched} {iv} starting from {date} at {time}", slots:[PR,S,{key:"iv",options:"__iv"},DT,TM], disp:SD };
     if (sc==="on a custom schedule") return { tpl:"for {prec} {sched}", slots:[PR,S,{key:"cron",options:"__cron"}], cron:true };   // the expression = a card under the sentence
     return { tpl:"for {prec} {sched}", slots:[PR,S] }; }
   // LEGACY (no longer creatable from the menu, kept so old seeded docs still render): date_reached + periodically
@@ -1448,6 +1514,8 @@ const SAMPLE_USERS = [
   { name:"Mei Lin",        email:"mei.lin@acme.com" },
   { name:"Tom Becker",     email:"tom.becker@acme.com" },
 ];
+// sample data — announcements an Enable / Disable step can pick (user 2026-12-07)
+const SAMPLE_ANNOUNCEMENTS = ["Planned maintenance — Saturday","VPN outage notice","New password policy","Holiday support hours","Email migration this weekend"];
 const REQUESTER_GROUPS = ["All Employees","Finance","HR","Sales","Executives","Contractors","Managers"]; // approval stages / announcement permissions
 const SAMPLE_GROUPS = ["Service Desk","Hardware Team","Software Team","Network Ops","Field Support","Security","Database","Apps Team","Tier-2","Tier-3","Default Support Group","Finance IT Support Group","HR IT Support Group","Operations IT Support Group","Sales IT Support Group","Internal IT Support Group","General Support Group"];
 const groupMembers = (g)=>{ const n = Math.min(SAMPLE_USERS.length, ((g||"").length*3+5)%8+3); const st = ((g||"").length*7) % SAMPLE_USERS.length;
@@ -1719,10 +1787,56 @@ const F_TAGS = cf("tags","tags","enum",V_TAGS);
 // Service-catalog values (single-select) — mirrors the GET-preset item list for Service Request (keep in sync).
 const V_SERVICE_CATALOG = ["Employee Onboarding","Leave / Time Off Request","Travel Order","New Laptop Request","Software Installation","MS Office License Request","Additional RAM Request","Purchase Request","Reimbursement"];
 // REQUEST conditions = the existing shared ITSM set (FIELDS) — already request/incident oriented
-const REQUEST_COND = FIELDS;
+// Fields the developer's ServiceOps build offers that ours lacked (user 2026-12-02: "add the fields only in the build").
+// Worded in OUR plain sentence style, on OUR value types: durations are NUMBER fields whose label carries the unit
+// ("hours since the requester replied is greater than 2"), Yes/No fields are single-choice, cc emails is text.
+// Left out on purpose: "created time" (same as created date), "request age" (= our "hours open") and the build's
+// sample custom field "requester - new text area".
+const V_YN = ["Yes","No"];
+const V_ESC = ["No escalation","Level 1","Level 2","Level 3","Level 4"];
+const REQUEST_EXTRA_COND = [
+  // who / where
+  cf("location","location","enum",V_LOCATION), cf("department","department","enum",V_DEPT), cf("vendor","vendor","enum",V_VENDOR),
+  cf("requester_location","requester's location","enum",V_LOCATION), cf("requester_manager","requester's manager","enum",V_USERS),
+  cf("created_by","created by","enum",V_USERS), cf("first_response_by","first response by","enum",V_USERS),
+  cf("resolved_by","resolved by","enum",V_USERS), cf("closed_by","closed by","enum",V_USERS),
+  // classification
+  cf("request_type","request type","enum",["Incident","Service Request"]),
+  cf("template","template","enum",["Default Incident","Password Reset","Hardware Issue","New Hire"]),
+  cf("service_category","service category","enum",["IT Services","HR Services","Facilities","Finance"]),
+  cf("support_level","support level","enum",["Tier 1","Tier 2","Tier 3","Tier 4"]),
+  cf("response_escalation","response escalation level","enum",V_ESC), cf("resolution_escalation","resolution escalation level","enum",V_ESC),
+  cf("incoming_mailbox","incoming mailbox","enum",["Support mailbox","Helpdesk mailbox","IT mailbox"]),
+  cf("fb_account","Facebook Messenger account","enum",["Company page","Support page"]),
+  cf("cc_emails","cc emails","text"),
+  // yes / no
+  cf("attachment","an attachment","select",["present","missing"]),
+  cf("spam","spam","select",V_YN), cf("vip_request","VIP request","select",V_YN), cf("overdue","overdue","select",V_YN),
+  cf("first_contact","first time contact resolution","select",V_YN), cf("feedback_received","feedback received","select",V_YN),
+  cf("ola_violated","OLA violated","select",V_YN),
+  cf("first_response_status","first response status","select",["Within SLA","Violated"]),
+  cf("resolution_status","resolution status","select",["Within SLA","Violated"]),
+  // counts
+  cf("task_count","number of tasks","number"), cf("interaction_count","number of interactions","number"),
+  cf("requester_interaction_count","number of requester interactions","number"),
+  // durations (hours)
+  cf("hrs_requester_replied","hours since the requester replied","number"), cf("hrs_last_interaction","hours since the last interaction","number"),
+  cf("hrs_since_created","hours since created","number"), cf("hrs_since_opened","hours since opened","number"),
+  cf("hrs_since_resolved","hours since resolved","number"), cf("hrs_since_closed","hours since closed","number"),
+  cf("hrs_since_overdue","hours since overdue","number"), cf("hrs_until_due","hours until due","number"),
+  cf("hrs_first_response_overdue","hours the first response is overdue","number"),
+  cf("hrs_since_fr_overdue","hours since the first response went overdue","number"),
+  cf("hrs_until_fr_due","hours until the first response is due","number"),
+  cf("hrs_elapsed","hours elapsed","number"), cf("hrs_to_first_response","hours to first response","number"),
+  cf("hrs_to_resolve","hours to resolve","number"), cf("hrs_to_close","hours to close","number"),
+  cf("hrs_feedback_pending","hours feedback has been pending","number"), cf("hrs_approval_pending","hours approval has been pending","number"),
+  // dates
+  cf("created_date","created date","date"), cf("resolved_date","resolved date","date"), cf("closed_date","closed date","date"),
+];
+const REQUEST_COND = [...FIELDS, ...REQUEST_EXTRA_COND];
 // SERVICE REQUEST conditions = the shared request set PLUS a single-select "service catalog" (SR-only; Incidents
 // have no catalog). service catalog was removed from the trigger and moved here per user (2026-07-20).
-const SERVICE_REQUEST_COND = [cf("service_catalog","service catalog","select",V_SERVICE_CATALOG), ...FIELDS];
+const SERVICE_REQUEST_COND = [cf("service_catalog","service catalog","select",V_SERVICE_CATALOG), ...REQUEST_COND];
 // REQUEST (combined) = Incident ∪ Service Request. When a workflow's module is "Request", one condition/update
 // covers BOTH record types, so the catalog MERGES both: every field from either type, and for a field present in
 // both, its enum values are unioned (deduped). Order = Incident fields first, then any Service-Request-only field
@@ -1738,6 +1852,42 @@ const CHANGE_COND = [cf("status","status","enum",["Open","Planning","Awaiting Ap
 const RELEASE_COND = [cf("status","status","enum",["Open","Planning","Awaiting Approval","Approved","In Progress","Completed","Closed","Cancelled"]),cf("priority","priority","enum",V_PRIO),cf("urgency","urgency","enum",V_HML),cf("impact","impact","enum",V_HML),cf("category","category","enum",V_CATEGORY),cf("release_type","release type","enum",["Major","Minor","Patch","Emergency"]),cf("release_risk","release risk","enum",V_HML),cf("release_reason","release reason","enum",["Feature","Bug fix","Upgrade","Compliance"]),cf("business_service","business service","enum",V_BIZ_SVC),cf("start_date","start date","date"),cf("end_date","end date","date"),cf("group","technician group","enum",SAMPLE_GROUPS),cf("assignee","assignee","enum",V_USERS),cf("department","department","enum",V_DEPT),cf("vendor","vendor","enum",V_VENDOR),cf("location","location","enum",V_LOCATION),F_TAGS];
 const ASSET_COND = [cf("asset_name","name","text"),cf("asset_tag","asset tag","text"),cf("asset_type","asset type","enum",["Laptop","Desktop","Server","Monitor","Printer","Router","Switch","Mobile","Other"]),cf("asset_state","status","enum",V_ASSET_STATE),cf("impact","impact","enum",V_HML),cf("product","product","enum",["Laptop","Desktop","Server","Monitor","Printer","Router","Switch","License","Software"]),cf("category","category","enum",V_CATEGORY),cf("managed_by_group","managed by group","enum",SAMPLE_GROUPS),cf("managed_by","managed by","enum",V_USERS),cf("used_by","used by","enum",V_USERS),cf("location","location","enum",V_LOCATION),cf("department","department","enum",V_DEPT),cf("company","company","enum",V_COMPANY),cf("vendor","vendor","enum",V_VENDOR),cf("asset_condition","asset condition","enum",V_ASSET_COND),cf("business_service","business service","enum",V_BIZ_SVC),cf("cost","cost","number"),cf("serial","serial number","text"),cf("manufacturer","manufacturer","text"),cf("acquisition_date","acquisition date","date"),cf("warranty_expiry","warranty expiry date","date"),cf("expiry_date","expiry date","date"),F_TAGS];
 const CMDB_COND = [cf("ci_name","name","text"),cf("ci_type","CI type","enum",["Server","Application","Database","Network Device","Service","Cluster"]),cf("ci_state","status","enum",V_CI_STATE),cf("ci_impact","impact","enum",V_CI_IMPACT),cf("environment","environment","enum",V_ENV),cf("managed_by_group","managed by group","enum",SAMPLE_GROUPS),cf("managed_by","managed by","enum",V_USERS),cf("used_by","used by","enum",V_USERS),cf("location","location","enum",V_LOCATION),cf("department","department","enum",V_DEPT),cf("business_service","business service","enum",V_BIZ_SVC),cf("vendor","vendor","enum",V_VENDOR),cf("ip","IP address","text"),cf("hostname","host name","text"),cf("warranty_expiry","warranty expiry date","date"),F_TAGS];
+// Per-asset-kind extras from the developer's build (user 2026-12-02). Hardware / Software / Non-IT used to share one
+// list; each now adds its own build-only fields on top of the shared ASSET_COND.
+const V_APPROVAL = ["Not requested","Pending","Approved","Rejected"];
+const V_ORIGIN = ["Manual","Discovery","Import","Agent"];
+const V_ASSET_GROUP = ["Workstations","Servers","Network","Peripherals"];
+const V_MOVEMENT = ["Not moved","Requested","In transit","Received"];
+const AX = { // shared extra defs, picked per module below
+  description: cf("description","description","text"), attachment: cf("attachment","an attachment","select",["present","missing"]),
+  approval: cf("approval","approval status","enum",V_APPROVAL), checker_approval: cf("checker_approval","checker approval status","enum",V_APPROVAL),
+  origin: cf("origin","origin","enum",V_ORIGIN), asset_group: cf("asset_group","asset group","enum",V_ASSET_GROUP),
+  ip: cf("ip","IP address","text"), hostname: cf("hostname","host name","text"), mac: cf("mac","MAC address","text"), ip_range: cf("ip_range","IP range","text"),
+  movement: cf("movement","movement status","enum",V_MOVEMENT),
+  scan_by: cf("scan_by","last barcode / QR scan by","enum",V_USERS), scan_date: cf("scan_date","last barcode / QR scan date","date"),
+  created_by: cf("created_by","created by","enum",V_USERS), created_date: cf("created_date","created date","date"),
+  warranty_start: cf("warranty_start","warranty start date","date"), warranty_sync: cf("warranty_sync","last warranty sync date","date"),
+  audit_date: cf("audit_date","audit date","date"), agent_sync: cf("agent_sync","last agent sync date","date"),
+  geo: cf("geo","geo location tracking","select",V_YN), geo_pref: cf("geo_pref","geo location preference","enum",["Agent","IP based","Manual"]),
+  geo_sync: cf("geo_sync","last geo location sync","date"), hrs_approval_pending: cf("hrs_approval_pending","hours approval has been pending","number"),
+};
+const HARDWARE_COND = [...ASSET_COND, AX.description, AX.attachment, AX.approval, AX.checker_approval, AX.origin, AX.asset_group, AX.ip, AX.hostname, AX.mac,
+  AX.movement, AX.scan_by, AX.scan_date, AX.created_by, AX.warranty_sync, AX.warranty_start, AX.audit_date, AX.agent_sync, AX.geo, AX.geo_pref, AX.geo_sync,
+  AX.hrs_approval_pending, AX.created_date, AX.ip_range];
+const SOFTWARE_COND = [...ASSET_COND, AX.description, AX.attachment, AX.origin, AX.asset_group,
+  cf("software_type","software type","enum",["Licensed","Freeware","Open source","Shareware"]),
+  cf("software_category","software category","enum",["Operating System","Productivity","Security","Development","Database"]),
+  AX.scan_by, AX.scan_date, AX.created_by,
+  cf("support_status","support status","enum",["Active support","Extended support","End of life","Unknown"]),
+  cf("release_date","release date","date"), cf("active_support_end","end of active support date","date"), cf("end_of_life","end of life date","date"),
+  cf("extended_support_end","end of extended support date","date"), cf("lts_date","long term support date","date"), AX.created_date,
+  cf("days_active_support","days of active support left","number"), cf("days_extended_support","days of extended support left","number")];
+const NONIT_COND = [...ASSET_COND, AX.description, AX.attachment, AX.approval, AX.checker_approval, AX.origin, AX.asset_group, AX.movement,
+  AX.scan_by, AX.scan_date, AX.created_by, AX.warranty_start, AX.audit_date, AX.hrs_approval_pending, AX.created_date];
+const CMDB_EXTRA_COND = [AX.description, AX.attachment, AX.origin,
+  cf("product","product","enum",["Laptop","Desktop","Server","Router","Switch","Database","Application"]), AX.mac, AX.approval,
+  cf("ci_group","CI group","enum",["Core infrastructure","Business apps","End-user devices"]), AX.created_by, AX.warranty_sync,
+  cf("serial","serial number","text"), cf("manufacturer","manufacturer","text"), AX.agent_sync, AX.hrs_approval_pending, AX.created_date, AX.ip_range];
 const USER_COND = [cf("user_name","name","text"),cf("user_email","email","text"),cf("user_role","role","enum",["Requester","Technician","Administrator"]),cf("user_status","status","enum",["Active","Blocked"]),cf("department","department","enum",V_DEPT),cf("location","location","enum",V_LOCATION),F_TAGS];
 const TASK_COND = [cf("subject","subject","text"),cf("task_status","status","enum",["Open","In Progress","Completed","Cancelled"]),cf("priority","priority","enum",V_PRIO),cf("assignee","assignee","enum",V_USERS),cf("group","technician group","enum",SAMPLE_GROUPS),cf("due_by","due by","date")];
 const ANNOUNCEMENT_COND = [cf("subject","subject","text"),cf("ann_status","status","enum",["Scheduled","Active","Expired"]),cf("start_date","start date","date"),cf("end_date","end date","date")];
@@ -1749,8 +1899,11 @@ function conditionFieldsFor(mod){
   if (m.includes("problem")) return PROBLEM_COND;
   if (m.includes("change")) return CHANGE_COND;
   if (m.includes("release")) return RELEASE_COND;
-  if (m.includes("cmdb")) return CMDB_COND;
-  if (m.includes("asset")) return ASSET_COND; // hardware / software / non-it
+  if (m.includes("cmdb")) return [...CMDB_COND, ...CMDB_EXTRA_COND];
+  if (m.includes("hardware")) return HARDWARE_COND;
+  if (m.includes("software")) return SOFTWARE_COND;
+  if (m.includes("non-it") || m.includes("non it")) return NONIT_COND;
+  if (m.includes("asset")) return ASSET_COND; // generic asset (and, as before, Asset Movement)
   if (m.includes("movement")) return ASSET_MOVEMENT_COND;
   if (m.includes("user")) return USER_COND;
   if (m.includes("task")) return TASK_COND;
@@ -1788,7 +1941,10 @@ function actionCatalogFor(mid) {
     { id:"add_relation", label:"add a relation", icon:I.link },
     { id:"add_task",     label:"add a task", icon:I.task, details:true }, // v8: field-row drawer (locked start date + subject)
     { id:"create_deployment", label:"create a Deployment", menuLabel:"Create deployment", icon:I.box },
-    { id:"create_announcement", label:"create an Announcement", menuLabel:"Create announcement", icon:I.bell },
+    { id:"create_announcement", label:"create an announcement", menuLabel:"Create announcement", icon:I.bell },
+    // Enable / Disable announcement (user 2026-12-07 — as the developer build): pick the announcement in the drawer
+    { id:"enable_announcement",  label:"enable an announcement",  menuLabel:"Enable announcement",  icon:I.bell },
+    { id:"disable_announcement", label:"disable an announcement", menuLabel:"Disable announcement", icon:I.bell },
     // Communication (§4.3) — one action per channel, recipient is a module-gated arg
     ...chans.map(ch => ({ id:`send_${ch.toLowerCase().replace(/\s+/g,"_")}`, label:`send ${ch} to`, arg:recs, icon:ch==="Email"?I.mail:I.bell })),
     { id:"send_approval_reminder", label:"send an approval-reminder email to", arg:recs, icon:I.mail },
@@ -1808,9 +1964,9 @@ function actionCatalogFor(mid) {
   const has = (...ids) => ids.filter(id=>byId[id]).map(id=>({ id, label:byId[id].menuLabel || byId[id].label, icon:byId[id].icon }));
   const menu = [
     { header:"Assignment" }, ...has("assign","set_auto_assignment"),
-    { header:"Record operations" }, ...has("create","create_deployment","create_announcement","update","archive","get","get_many"),
+    { header:"Record operations" }, ...has("create","create_deployment","update","archive","get","get_many"),
     { header:"Cross-module" }, ...has("execute_integration","add_relation","add_task"),
-    { header:"Communication" }, ...has(...chans.map(ch=>`send_${ch.toLowerCase().replace(/\s+/g,"_")}`), "send_approval_reminder"),
+    { header:"Communication" }, ...has(...chans.map(ch=>`send_${ch.toLowerCase().replace(/\s+/g,"_")}`), "send_approval_reminder", "create_announcement", "enable_announcement", "disable_announcement"),
     ...((MODULE_ACTIONS[mid]||[]).length ? [{ header:`${label}-specific` }, ...has(...(MODULE_ACTIONS[mid]||[]).map(a=>a.id))] : []),
     { header:"Approval, HTTP & plugins" }, ...has("run_approval","ask_approval","request_signature","http_request","run_plugin"),
   ];
@@ -1824,7 +1980,7 @@ function actionCatalogFor(mid) {
 // `section` groups the categories in the MAIN menu (super-headers). `sub` (on leaves) sub-categorizes a
 // group's sub-menu (e.g. Update → Manual / Automatic) — only set it where a split actually helps.
 const ACTION_GROUPS = [
-  { id:"create",  label:"Create",            section:"Record management", leaves:[ {a:"create", label:"Create record", kw:"create new add record"}, {a:"create_deployment", label:"Create deployment", kw:"deployment deploy package install uninstall rollout software"}, {a:"create_announcement", label:"Create announcement", kw:"announcement announce broadcast notice portal"} ] },
+  { id:"create",  label:"Create",            section:"Record management", leaves:[ {a:"create", label:"Create record", kw:"create new add record"}, {a:"create_deployment", label:"Create deployment", kw:"deployment deploy package install uninstall rollout software"} ] },
   // `direct` (2026-07-03 fewer-steps): Update adds the manual field-update node INSTANTLY (drawer opens
   // right away); the Automatic variants (Priority Matrix / Smart Suggestion) stay findable via search.
   { id:"update",  label:"Update record",     section:"Record management", direct:{ a:"update", label:"Update record", kw:"update set edit modify change field status priority category subcategory assignee group impact urgency sla value" },
@@ -1841,6 +1997,8 @@ const ACTION_GROUPS = [
   // SEARCH ("email" still jumps straight to a preset channel) and for availability gating.
   { id:"notify",  label:"Send notification", section:"Communicate", direct:{ a:"send_notification", label:"Send notification", kw:"notify notification send message" },
     leaves:[ {a:"send_email", label:"via Email", kw:"email notify send mail"}, {a:"send_sms", label:"via SMS", kw:"sms text notify"}, {a:"send_whatsapp", label:"via WhatsApp", kw:"whatsapp notify"}, {a:"send_teams", label:"via Teams", kw:"teams notify"}, {a:"send_google_chat", label:"via Google Chat", kw:"google chat notify"} ] }, // (Approval reminder = an email TEMPLATE, deliberately NOT a leaf/channel)
+  // Announcement (user 2026-12-07, review): under Communicate — create, enable or disable a portal announcement
+  { id:"announce", label:"Announcement", section:"Communicate", leaves:[ {a:"create_announcement", label:"Create announcement", kw:"announcement announce broadcast notice portal create new"}, {a:"enable_announcement", label:"Enable announcement", kw:"announcement enable turn on show activate portal"}, {a:"disable_announcement", label:"Disable announcement", kw:"announcement disable turn off hide deactivate portal"} ] },
   { id:"exec",    label:"Execute plugin or app integration", section:"Automate & integrate", leaves:[ {a:"run_plugin", label:"Execute plugin", kw:"plugin run execute", editor:"form"}, {a:"execute_integration", label:"Execute app integration", kw:"integration app execute"}, {a:"sync_rule", label:"Execute Sync Rule", kw:"sync rule execute"}, {a:"warranty_sync", label:"Execute Warranty Sync", kw:"warranty sync"} ] },
   { id:"webhook", label:"Run webhook (HTTP)", section:"Automate & integrate", leaves:[ {a:"http_request", label:"Run webhook (HTTP)", kw:"webhook http request api rest"} ] },
   { id:"approval_run", label:"Run approval workflow", section:"Approval", leaves:[ {a:"run_approval", label:"Run approval workflow", kw:"approval workflow run"} ] },
@@ -1941,6 +2099,12 @@ const ACTION_FORMS = {
     { k:"tech_perm",      label:"Technician portal permission", type:"select", plain:true, options:["All Technicians","Technician Group"], showIf:(d)=>!!d.tech_portal },
     { k:"tech_groups",    label:"Technician groups", type:"multi", options:SAMPLE_GROUPS, showIf:(d)=>!!d.tech_portal && d.tech_perm==="Technician Group" },
     { k:"message",  label:"Announcement", type:"richtext", ph:"Description", enhance:true } ] },
+  enable_announcement: { title:"Enable announcement", sub:"Which announcement to switch on",
+    overview:(d)=>{ const s=[{t:"Enable"}]; s.push(d.announcement?{t:d.announcement,em:true}:{t:"an announcement",dim:true}); return s; },
+    fields:[ { k:"announcement", label:"Announcement", type:"select", plain:true, ph:"Select", options:SAMPLE_ANNOUNCEMENTS } ] },
+  disable_announcement: { title:"Disable announcement", sub:"Which announcement to switch off",
+    overview:(d)=>{ const s=[{t:"Disable"}]; s.push(d.announcement?{t:d.announcement,em:true}:{t:"an announcement",dim:true}); return s; },
+    fields:[ { k:"announcement", label:"Announcement", type:"select", plain:true, ph:"Select", options:SAMPLE_ANNOUNCEMENTS } ] },
   // add_relation has NO drawer since v8 — it lives on the canvas: "add a relation from {record} to {module}" + Get-style "where …" conditions.
   // Create deployment (v8) — the SOURCE record is picked in the sentence ("Which record?"), then this drawer:
   // name (typeable + { } placeholder) → Install/Uninstall tabs → Packages grid (+ Add package) → Configuration settings.
@@ -3270,6 +3434,8 @@ const ACTION_HELP = {
   add_task:AH("Add a task","Attach a task with its own assignee and schedule.",I.task),
   add_relation:AH("Add a relation","Relate this record to assets/CIs that match a condition.",I.link),
   create_announcement:AH("Create announcement","Publish an announcement on the support and technician portals.",I.bell),
+  enable_announcement:AH("Enable announcement","Switch an existing announcement on, so the portals show it again.",I.bell),
+  disable_announcement:AH("Disable announcement","Switch an announcement off, so the portals stop showing it.",I.bell),
   create_deployment:AH("Create deployment","Install or uninstall software packages for a record, with a rollout policy.",I.box),
   add_barcode:AH("Add a barcode","Generate and attach a barcode to the asset.",I.field),
   send_notification:AH("Send notification","Adds the step right away — then pick the channel (Email, SMS, WhatsApp, Teams, Google Chat) on the sentence.",I.bell),
@@ -3299,7 +3465,7 @@ const TRIGGER_HELP = {
   changed:      TRIG_HELP("A record's field changed", "Runs when a field of the record changes — optionally only when it moves from one value to another.", "Like — status goes from Open to Resolved."),
   activity:     TRIG_HELP("A record gets new activity", "Runs when something is added or done on a record — a reply, a note, a task, a plan, a sign-in…", "Like — an Incident gets a reply from the requester."),
   updated:      TRIG_HELP("A record gets an update", "Runs when a field of the record changes, or when something is added or done on it — a reply, a note, a task, spam…", "Like — a Request gets its Priority changed to High, or gets a new note."),
-  archived:     TRIG_HELP("Record archived", "Runs when a record is archived (soft-deleted / moved out of active use).", "Like — an old asset is retired."),
+  archived:     TRIG_HELP("Record archived", "Runs when a record is moved to the archive, out of the everyday lists.", "Like — an old asset is retired."),   // plain words, no "soft-deleted" (user 2026-12-08)
   __period:TRIG_HELP("Every time period", "Runs on a repeating schedule — daily, weekly, monthly, every N minutes / hours / days, or a custom (cron) schedule.", "Like — every Monday at 9am."),
   once:    TRIG_HELP("Once", "Runs one time, at a specific date and time.", "Like — a one-off cleanup on the 31st at 9am."),
   hourly:  TRIG_HELP("Hourly", "Runs every hour, around the clock.", "Like — re-check open tickets each hour."),
@@ -4113,7 +4279,10 @@ function Tooltip({ label, kbd, side = "top", wrap, truncOnly, children }) {
   React.useEffect(()=>{ if (!enabled) { setRect(null); setXY(null); } }, [enabled]);
   React.useEffect(()=>{ if (!rect) return; const off = ()=>{ setRect(null); setXY(null); };
     window.addEventListener("scroll", off, true); window.addEventListener("blur", off); document.addEventListener("mousedown", off, true);
-    const id = setInterval(()=>{ const el = trigRef.current; if (!el || !el.isConnected || !el.matches(":hover")) off(); }, 250);   // pointer gone / element replaced
+    const id = setInterval(()=>{ const el = trigRef.current; if (!el || !el.isConnected || !el.matches(":hover")) { off(); return; }
+      // follow the trigger if it moved (the bottom toolbar slides while a sidebar opens / closes — the tip used to stay
+      // where the button WAS, far from it; user 2026-12-07)
+      const r = el.getBoundingClientRect(); if (Math.abs(r.left-rect.left)>1 || Math.abs(r.top-rect.top)>1) setRect(r); }, 100);   // pointer gone / element replaced / moved
     return ()=>{ window.removeEventListener("scroll", off, true); window.removeEventListener("blur", off); document.removeEventListener("mousedown", off, true); clearInterval(id); }; }, [rect]);
   if (!enabled) return child;   // after every hook (hook order must not depend on it)
   const cloned = React.cloneElement(child, {
@@ -5698,14 +5867,16 @@ function VPicker({ choices, tree, sel, setSel, allowAdd, searchRef, popRef, onDo
     </div>);
   // a parent category's pill carries the same count as its tree row: how many of its subcategories are picked
   const subOf = (v)=>{ const p = tree && tree.find(t=>t.label===v); return p ? (p.children||[]).filter(c=>sel.includes(c)).length : 0; };
-  const selEl = sel.length>0 && !side && (<div key="sel" ref={selRef} data-nf="vp-sel" className={"px-1 " + (v2 ? "pb-3.5" : "pb-2")}>
+  // The strip's space is KEPT while nothing is picked (user 2026-12-07, review "Apply jumps away from the cursor"):
+  // it used to appear on the first tick, the popover grew, re-placed itself (below → beside) and Apply jumped.
+  const selEl = !side && (<div key="sel" ref={selRef} data-nf="vp-sel" className={"px-1 " + (v2 ? "pb-3.5" : "pb-2")}>
       <div className="flex items-center justify-between h-5 mb-1">
         <span className="text-[length:var(--fs-11)] font-medium tabular-nums" style={{color:"var(--muted)"}}>Selected Items ({sel.length})</span>
-        {clearAll("chips", sel)}
+        {sel.length>0 && clearAll("chips", sel)}
       </div>
-      <VlFit items={sel} lines={2} gap="gap-1.5" render={(v,i,sep,m)=><VlChip key={vlKey(v)} v={lab(v)} count={subOf(v)} hoverX={!v2} bare={v2} onRemove={m && !v2 ? undefined : ()=>remove([v])} />}
+      {!sel.length ? <div data-nf="vp-sel-empty" className="h-6 flex items-center text-[length:var(--fs-12)]" style={{color:"var(--faint)"}}>Nothing picked yet</div> : <VlFit items={sel} lines={2} gap="gap-1.5" render={(v,i,sep,m)=><VlChip key={vlKey(v)} v={lab(v)} count={subOf(v)} hoverX={!v2} bare={v2} onRemove={m && !v2 ? undefined : ()=>remove([v])} />}
         more={(rest)=><button key="more" type="button" data-nf="vp-more" onClick={openSide}
-          className="shrink-0 h-6 px-2 rounded-md text-[length:var(--fs-12)] font-medium transition-colors hover:bg-[var(--pop-hover)]" style={{color:"var(--accent2)"}}>+{rest.length} more</button>} />
+          className="shrink-0 h-6 px-2 rounded-md text-[length:var(--fs-12)] font-medium transition-colors hover:bg-[var(--pop-hover)]" style={{color:"var(--accent2)"}}>+{rest.length} more</button>} />}
     </div>);
   return (<>
     {v2 ? <>{selEl}{searchEl}</> : <>{searchEl}{selEl}</>}
@@ -6056,12 +6227,28 @@ function Popover({ anchor, anchorKey, items, flat, onPick, onActive, onClose, on
       const rowMoved = cur && Math.abs((rowY||0) - (cur.rowY||0)) > 0.5;
       if (posMoved || rowMoved) { const next = p || { ...cur }; next.rowY = rowY; posRef.current = next; bump(n=>n+1); }
     };
+    // ROOM BELOW FIRST (user 2026-12-07, review "picker opens away from its blank"): a canvas popup with no room under
+    // its blank used to jump beside / above it. Scroll the canvas up just enough for it to fit BELOW the blank —
+    // padding the flow's bottom for the moment if the canvas can't scroll that far — then place as normal.
+    let padCol = null, padWas = "";
+    if (!onSide) { try {
+      const aEl = anchorKey ? document.querySelector(`[data-anchor="${anchorKey}"]`) : (anchor && anchor.isConnected ? anchor : null);
+      const sc = aEl && aEl.closest && aEl.closest("[data-canvas]");
+      if (sc && ref.current) { const M = 12, vh = window.innerHeight, ar = aEl.getBoundingClientRect();
+        const h = Math.min(ref.current.scrollHeight, vh - 2*M);
+        const need = Math.ceil(ar.bottom + 12 + h + M - vh), roomUp = ar.top - sc.getBoundingClientRect().top - 72;   // keep the blank ≥72px under the canvas top
+        if (need > 0 && roomUp > 0) { const by = Math.min(need, roomUp);
+          const spare = sc.scrollHeight - sc.clientHeight - sc.scrollTop;
+          if (spare < by) { padCol = sc.querySelector(":scope > div.relative.z-10") || null;
+            if (padCol) { padWas = padCol.style.paddingBottom; padCol.style.paddingBottom = (140 + by - spare + 4) + "px"; } }
+          sc.scrollTop += by; } }
+    } catch(_e){} }
     place(); // synchronous, pre-paint
     setPlaced(true); // position is now confirmed with the real DOM → safe to show (kills the first-frame flash)
     let raf;
     const loop = () => { place(); raf = requestAnimationFrame(loop); };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); if (padCol) padCol.style.paddingBottom = padWas; };
   }, []);
   // SAFETY: if the popover can't establish a position (anchor never resolves — common as a big flow
   // scrolls anchors off-screen), close it. Otherwise it sits invisibly and `if (pop) return` in the
@@ -6254,6 +6441,10 @@ function Popover({ anchor, anchorKey, items, flat, onPick, onActive, onClose, on
       {smartExprFooter}
     </>, vp ? "w-[320px]" : smart ? SMART_W : (wide ? "w-[340px]" : "w-56"));   // `wide` opt-in → match the add-menu width (e.g. the Merge picker); other multi-pickers stay w-56
   }
+  if (inputType==="datetime") return wrap(<>
+      <div className="px-3.5 pt-3 pb-1 flex items-center gap-1.5">{backBtn}<span className="text-[length:var(--fs-12)] font-semibold truncate" style={{color:"var(--text)"}}>{title}</span></div>
+      <DateTimePicker value={val} onApply={(v)=>{ onPick({ id:v, label:v }); onClose(); }} />
+    </>, "w-[330px]");
   if (duration) {
     // ONE combined picker: pick the UNIT first (top — matches how users think about a delay), then the count.
     // Reference/Expression live in the SAME top-right Specific|{ } tabs as every other value picker (via `smart`).
@@ -6444,7 +6635,7 @@ function Popover({ anchor, anchorKey, items, flat, onPick, onActive, onClose, on
         if (i.header) return (
           <div key={"h"+k}>
             {i.rule && k>0 && <div className="mt-2 mx-2" style={{borderTop:"1px solid var(--border2)"}} />}
-            <div className="px-2.5 pt-3 pb-1" style={{color: i.hColor || (i.strong ? "var(--muted)" : "var(--faint)"), fontSize: i.strong ? "var(--fs-115)" : "var(--fs-11)", fontWeight: i.strong ? 700 : 500, textTransform: i.caps ? "uppercase" : undefined, letterSpacing: i.caps ? "0.07em" : undefined}}>{i.headerNode || i.header}</div>
+            <div className={"px-2.5 pb-0.5 " + (k===0 ? "pt-0" : "pt-2.5")} /* first group sits right under the title; less gap above its rows (user 2026-12-08, Wait for… review) */ style={{color: i.hColor || (i.strong ? "var(--muted)" : "var(--faint)"), fontSize: i.strong ? "var(--fs-115)" : "var(--fs-11)", fontWeight: i.strong ? 700 : 500, textTransform: i.caps ? "uppercase" : undefined, letterSpacing: i.caps ? "0.07em" : undefined}}>{i.headerNode || i.header}</div>
           </div>);
         if (i.disabled) return (
           <button key={i.id} onMouseEnter={()=>setHovItem(i)} onMouseLeave={()=>setHovItem(null)}
@@ -6462,7 +6653,7 @@ function Popover({ anchor, anchorKey, items, flat, onPick, onActive, onClose, on
             onMouseEnter={(e)=>{ if(settleHover && openPosRef.current && Math.abs(e.clientX-openPosRef.current.x)<=3 && Math.abs(e.clientY-openPosRef.current.y)<=3) return; setHovItem(i); if(!noHover){ navByMouseRef.current = true; setActive(myi); } if(onActive) onActive(i); }}
             className={"w-full text-left pl-3 pr-2 py-1.5 text-[length:var(--fs-12)] rounded-lg flex items-center justify-between gap-2 transition-colors " + (noHover ? "" : (!isSel && isActive ? "bg-[var(--pop-hover)]" : (!isSel ? "hover:bg-[var(--pop-hover)]" : "")))}
             style={{ color: isSel ? "var(--accent2)" : "var(--text)", fontWeight: isSel ? 600 : undefined,
-              ...(isSel && !noHover ? { background: isActive ? "color-mix(in srgb, var(--accent) 24%, transparent)" : "color-mix(in srgb, var(--accent) 14%, transparent)" } : {}) }}>
+              ...(isSel && !noHover ? { background: isActive ? "color-mix(in srgb, var(--accent) 13%, transparent)" : "color-mix(in srgb, var(--accent) 8%, transparent)"   /* lighter selected tint (user 2026-12-08; was 24 / 14%) */ } : {}) }}>
             {itemBody(i)}
             {isSel && <svg className="shrink-0 ml-auto" width="14" height="14" viewBox="0 0 24 24" fill="none" style={{color:"var(--accent2)"}}><path d="M5 12l5 5 9-11" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg>}
             {i.tag && <span className="text-[length:var(--fs-10)] px-1.5 py-0.5 rounded shrink-0" style={{background:"var(--border)",color:"var(--muted)"}}>{i.tag}</span>}
@@ -6576,7 +6767,11 @@ function Slot({ value, placeholder, onClick, onClear, innerRef, open, dataAnchor
     </button>
   );
 }
-const Word = ({children}) => <span className="font-normal" style={{color:"var(--ink-mid)"}}>{children}</span>;
+// an EMPTY word (the space between two blanks in a template) renders nothing — as an empty span it took a flex gap on
+// each side, a visible double space: "update  the Incident" (user 2026-12-07)
+// colour dot per priority / urgency / impact value — same cue the developer build shows (user 2026-12-07)
+const VALUE_DOT = { Low:"#22a565", Medium:"#e5b400", High:"#f08a24", Urgent:"#e5484d", Critical:"#b42318" };
+const Word = ({children}) => (children==null || (typeof children==="string" && !children.trim())) ? null : <span className="font-normal" style={{color:"var(--ink-mid)"}}>{children}</span>;
 function Template({ tpl, vals, onSlot, slotRef, ph, openKey, tips, anchorPrefix }) {
   return tpl.split(/(\{[^}]+\})/).filter(p=>p!=="").map((p,i)=>{
     const m = p.match(/^\{(.+)\}$/);
@@ -7393,13 +7588,23 @@ function App() {
   const commit = (updater) => setDoc(prev => { past.current.push(prev); if(past.current.length>200) past.current.shift(); future.current=[]; return updater(prev); });
   const setTriggers = (upd) => commit(prev => ({ ...prev, triggers: typeof upd==="function" ? upd(prev.triggers) : upd }));
   const setFlow = (upd) => commit(prev => ({ ...prev, flow: typeof upd==="function" ? upd(prev.flow) : upd }));
-  const undo = () => setDoc(prev => { if(!past.current.length) return prev; future.current.push(prev); return past.current.pop(); });
-  const redo = () => setDoc(prev => { if(!future.current.length) return prev; past.current.push(prev); return future.current.pop(); });
+  // undo / redo end any guided trigger chain — otherwise restoring the trigger re-runs it and opens "do this…" (2026-12-08)
+  const undo = () => { guidingRef.current = null; setDoc(prev => { if(!past.current.length) return prev; future.current.push(prev); return past.current.pop(); }); };
+  const redo = () => { guidingRef.current = null; setDoc(prev => { if(!future.current.length) return prev; past.current.push(prev); return future.current.pop(); }); };
   const reset = () => {
     const base = isUsecase && USECASE_DOCS[activeModule]
       ? JSON.parse(JSON.stringify(USECASE_DOCS[activeModule]))
       : { triggers:[], flow:[] };
     commit(() => base); guidingRef.current = null; setFocusKey("T"); setPop(null); setDesc(null); setPublished(false);
+  };
+  // Reset ASKS first, same dialog + wording as the Node view's Reset (user 2026-12-07). Nothing built yet → no ask.
+  const askReset = () => {
+    const d = doc || {};
+    if (!(d.triggers||[]).length && !(d.flow||[]).length && !(d.detached||[]).length) { reset(); return; }
+    setPop(null);
+    setConfirmDlg({ title:"Reset the whole workflow?", confirmLabel:"Reset workflow",
+      body:"Every step will be removed, including the trigger and all its settings. You can undo this right after.",
+      onConfirm: reset });
   };
   const [ucPopup, setUcPopup] = useState(false);
   const [desc, setDesc] = useState(null); // editable workflow description; null = show the auto linguistic summary
@@ -7937,8 +8142,22 @@ function App() {
   const firstIsPeriodic = () => triggers.length>0 && isPeriodicType(triggers[0].typeId);
   // trigger-type picker config. `back` (when present) = adding an OR trigger → restrict to event types only.
   // create (or replace) a trigger of type `tid`, then let the guided chain open its next slot / the action menu.
-  const commitTrigger = (tid, vals, replaceId) => {
-    if (replaceId) { setTriggers(ts=>ts.map(t=>t.id===replaceId ? {...t, typeId:tid, vals} : t)); guidingRef.current = replaceId; setFocusKey(`trig:${replaceId}`); }
+  const commitTrigger = (tid, vals0, replaceId, sure) => {
+    const vals = tid==="once" ? { sched:"once", ...vals0 } : vals0;   // Once's schedule blank starts filled
+    // switching a record event ↔ a schedule ASKS first when steps follow the trigger (the steps are built for that
+    // kind of start) — "Switch to a schedule? 14 steps after the trigger will be removed." Remove steps / Keep trigger.
+    if (replaceId && !sure) { const cur = triggers.find(t=>t.id===replaceId), cnt = (ns) => (ns||[]).reduce((a,n)=>a+1+cnt(branchKids(n)),0), n = cnt((doc||{}).flow);
+      if (cur && n>0 && isPeriodicType(cur.typeId)!==isPeriodicType(tid)) { const toSched = isPeriodicType(tid);
+        setTrigPreview(null); setPop(null);
+        setConfirmDlg({ title: toSched ? "Switch to a schedule?" : "Switch to a record event?", body: n + (n===1 ? " step" : " steps") + " after the trigger will be removed.",
+          confirmLabel:"Remove steps", cancelLabel:"Keep trigger", onConfirm:()=>commitTrigger(tid, vals0, replaceId, "clear") });
+        return; } }
+    if (sure==="clear") {   // one undo step brings back the trigger AND the steps
+      commit(prev => ({ ...prev, flow:[], triggers:(isPeriodicType(tid) ? prev.triggers.filter(t=>t.id===replaceId) : prev.triggers).map(t=>t.id===replaceId ? {...t, typeId:tid, vals} : t) }));
+      guidingRef.current = replaceId; setFocusKey(`trig:${replaceId}`); return; }
+    // a schedule is always the SOLE trigger: switching one of several OR triggers to Once / Every time period keeps
+    // that row (now the schedule) and drops the other OR lines. Steps stay; Undo brings it all back (user 2026-12-07).
+    if (replaceId) { setTriggers(ts=>(isPeriodicType(tid) ? ts.filter(t=>t.id===replaceId) : ts).map(t=>t.id===replaceId ? {...t, typeId:tid, vals} : t)); guidingRef.current = replaceId; setFocusKey(`trig:${replaceId}`); }
     else { const nt = { id:nid(), typeId:tid, vals }; setTriggers(ts=>[...ts, nt]); guidingRef.current = nt.id; setFocusKey(`trig:${nt.id}`); }
   };
   // "Every time period" DRILL → the four cadences (Hourly/Daily/Weekly/Monthly), with ‹ back to the trigger menu.
@@ -7960,7 +8179,9 @@ function App() {
     // hide periodic only when it would MIX with existing event triggers — i.e. adding an OR trigger to ≥1 existing
     // (`back && triggers.length>0`) or changing one of several. The empty-state "+ add trigger" (back, 0 triggers)
     // is creating the FIRST trigger → full menu, periodic allowed.
-    const restrict = (back && triggers.length>0) || (replaceId && triggers.length>1);
+    // Changing a trigger (⇄) always offers Time based, even with several OR lines — commitTrigger then keeps only
+    // the schedule (user 2026-12-07: "can't switch an existing trigger to a schedule" was a review finding).
+    const restrict = back && triggers.length>0;
     const withHelp = (arr) => (restrict ? arr.filter(it => it.id ? !isPeriodicType(it.id) : it.header!=="Time based") : arr)
       .map(it => it.id ? { ...it, help:TRIGGER_HELP[it.id] || TRIGGER_HELP[(it.id||"").replace(/^p:/,"")] || TRIGGER_HELP[it.typeId] } : it);
     return {
@@ -8010,6 +8231,9 @@ function App() {
   const changeTriggerType = (tid, anchor) => { setFocusKey(`trig:${tid}`); setOpenSlot(null); setPop(triggerMenuConfig(anchor, null, tid)); };
 
   const updateTrigger = (tid, key, val) => { if (key==="act" || key==="sched") guidingRef.current = tid;   // a new schedule → its own blanks are asked next   // a new activity → its variant is asked next
+    if (key==="sched") { const t0 = triggers.find(t => t.id===tid);   // Once ↔ every …: same row, records / time / date kept (user 2026-12-08)
+      if (t0 && (t0.typeId==="once") !== (val==="once")) { const keep = { prec:t0.vals.prec, time:t0.vals.time, date:t0.vals.date };
+        setTriggers(ts=>ts.map(t=>t.id===tid?{...t, typeId: val==="once" ? "once" : "__period", vals:{ ...keep, sched:val }}:t)); return; } }
     if (key==="module") { const t0 = triggers.find(t => t.id===tid);
       if (t0 && t0.typeId==="activity" && t0.vals.act && !ACTIVITY.some(a => a.id===t0.vals.act && a.mods.includes(val))) {
         guidingRef.current = tid; setTriggers(ts=>ts.map(t=>t.id===tid?{...t, vals:{...t.vals, module:val, act:undefined}}:t)); return; } }
@@ -8045,7 +8269,7 @@ function App() {
       out.push({ chips:WEEKDAYS.map(d=>({id:"wd:"+d,label:d.slice(0,3)})), grid:true, sel: cur && cur.startsWith(domOccRef.current+" ") ? "wd:"+cur.split(" ")[1] : null, label:"Weekday *" }); }
     return out; };
   const TRIG_TITLE = { prec:"Records *", sched:"Schedule *", weekday:"Day *", dom:"Day of the month *", time:"Time *", date:"Start date *", iv:"Interval *", cron:"Cron expression *" };
-  const trigTitle = (t, key) => t.typeId==="once" && key==="date" ? "Run date *" : t.typeId==="__period" && t.vals.sched==="every" && key==="time" ? "Start time *" : (isPeriodicType(t.typeId) && TRIG_TITLE[key]) || null;
+  const trigTitle = (t, key) => key==="start" ? (t.typeId==="once" ? "Run at *" : "Start at *") : t.typeId==="once" && key==="date" ? "Run date *" : (t.typeId==="__period" && t.vals.sched==="every" || t.typeId==="once") && key==="time" ? "Start time *" : (isPeriodicType(t.typeId) && TRIG_TITLE[key]) || null;
   const openTrigBlank = (el, t, slot, setter, back) => {
     // follow the blank by KEY (data-anchor), not the element: the sentence re-renders as blanks fill, which
     // replaces the element and froze the popup in place on scroll (user 2026-11-20)
@@ -8061,14 +8285,20 @@ function App() {
         if (id.startsWith("wd:"))     { updateTrigger(t.id, "dom", domOccRef.current+" "+id.slice(3)); return; }
         updateTrigger(t.id, "dom", id); };
       return openK(el, domItems(t), pick, title, {back, noSearch:true}); }
+    if (slot.options==="__start") return openK(el, [], setter, title, {inputType:"datetime", initVal:t.vals.start || "", back});
     if (slot.options==="__days")   return openK(el, [], (i)=>updateTrigger(t.id, "days", i.id), "Days * — pick one or more", {inputType:"multi", choices:WEEKDAYS, selected:t.vals.days || [], back});
     if (slot.options==="__months") return openK(el, [], (i)=>updateTrigger(t.id, "months", i.id), "Months * — pick one or more", {inputType:"multi", choices:MONTHS, selected:t.vals.months || MONTHS, back});
     if (slot.options==="__iv") { const m = String(t.vals.iv||"").match(/^(\d+) (\w+?)s?$/);
       return openK(el, [], (i)=>{ const n = i.id.amount, u = i.id.unit; updateTrigger(t.id, "iv", n + " " + (n===1 ? u.replace(/s$/,"") : u)); }, title,
         { back, duration:{ title:"Interval · repeat every", units:["minutes","hours","days"], unit: m ? m[2]+"s" : "minutes", amount: m ? +m[1] : null } }); }
     if (slot.options==="__cron") return openK(el, [], setter, title, {inputType:"text", back, below:"cron"});
-    return openK(el, slot.options.map(o=>typeof o==="string"?{id:o,label:o}:o), setter, title || PLACEHOLDER[slot.key] || slot.key,
-      {selected: slot.key==="what" && t.vals.wk==="f" ? "f:"+t.vals.what : t.vals[slot.key], back});
+    // field-changed from / to (user 2026-12-07, review): "Any" capitalised in the list (the sentence keeps "any"),
+    // priority-style values get their colour dot, and an unset "from" ticks Any — it IS the current value.
+    const ft = slot.key==="from" || slot.key==="to";
+    return openK(el, slot.options.map(o=>typeof o!=="string" ? o : !ft ? {id:o,label:o}
+        : { id:o, label: o==="any" ? "Any" : o, icon: VALUE_DOT[o] ? <span aria-hidden="true" style={{display:"block",width:8,height:8,borderRadius:"50%",background:VALUE_DOT[o]}}/> : undefined }),
+      setter, title || PLACEHOLDER[slot.key] || slot.key,
+      {selected: slot.key==="what" && t.vals.wk==="f" ? "f:"+t.vals.what : slot.key==="from" ? (t.vals.from || "any") : t.vals[slot.key], back});
   };
   const advanceTrigger = (tid) => {
     const t = triggers.find(x=>x.id===tid);
@@ -9966,7 +10196,7 @@ function App() {
     else              { avatar = <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{border:"1.5px dashed var(--border2)", color:"var(--faint)"}}>{kind==="group"?GROUP_GLYPH:PERSON_GLYPH}</span>; } // EMPTY placeholder
     const empty = !title;
     return <button type="button" data-nf="vcell" data-anchor={slotKey} data-refval={sk==="ref" || undefined} title={(title && sub) ? `${sk==="ref" ? valueDisplay(v, true) : title} — ${sub}` : (title || valueDisplay(v, true) || undefined)} onClick={(e)=> onEdit ? onEdit(e) : openFieldValue(dpath, fd, v, commit, slotKey, e.currentTarget)}
-      className="w-full rounded-xl border px-3 py-2.5 flex items-center gap-3 text-left transition-colors hover:bg-[var(--pop-hover)]"
+      className="w-full rounded-lg border px-3 py-2.5 flex items-center gap-3 text-left transition-colors hover:bg-[var(--pop-hover)]"
       style={{ background:"var(--panel2)", borderColor: opened?"var(--accent2)":"var(--border2)" }}>
       {avatar}
       <span className="flex flex-col min-w-0 flex-1 gap-0.5">
@@ -11533,7 +11763,7 @@ function App() {
       else if (k==="a") { if (!hasTrigger) return; e.preventDefault(); addToScope("action"); }
       else if (k==="c") { if (!hasTrigger) return; e.preventDefault(); addToScope("condition"); }
       else if (k==="x" || k==="delete" || k==="backspace") { e.preventDefault(); removeFocused(); }
-      else if (e.shiftKey && k==="r") { e.preventDefault(); reset(); }
+      else if (e.shiftKey && k==="r") { e.preventDefault(); askReset(); }
       else if (k==="t" && !EMBED) { setTheme(t=>t==="dark"?"light":"dark"); }
       else if (e.key==="?") { setHelpOpen(h=>!h); }
       else if (k==="escape") { setHelpOpen(false); }
@@ -11635,7 +11865,10 @@ function App() {
     // fires the click. With focus on click, the press completes first and the re-render follows.
     <div ref={innerRef} data-nf="st" data-oneline={oneLine ? "" : undefined} className={"relative group" + (dnd && !dnd.locked ? " cursor-grab" : "")} onClick={onFocus} {...dragAttrs}
       onPointerDown={dnd && !dnd.locked ? (e)=>dnd.bodyDown(dnd.id, e) : undefined}
-      style={{paddingLeft:padLeft, paddingRight:padRight, paddingTop:`${pt}px`, paddingBottom:`${pb}px`, ...(dnd&&dnd.dragging?{opacity:0.35}:{})}}>
+      style={{paddingLeft:padLeft, paddingRight:padRight, paddingTop:`${pt}px`, paddingBottom:`${pb}px`, ...(dnd&&dnd.dragging?{opacity:0.35}:{}),
+        // the step whose sidebar is open sits ABOVE the canvas fade (z-30) — its sentence too, not only its card;
+        // only the OTHER steps fade (user 2026-12-07)
+        ...(editing ? {zIndex:40} : {})}}>
       {/* drop indicator — sits INSIDE the opened gap: a rail-aligned node dot + a tapering accent bar, so the
           insertion point reads as a real new slot (not a hairline). Centred in the GAP_OPEN space. */}
       {(showBefore||showAfter) && <div className="absolute pointer-events-none flex items-center"
@@ -11647,9 +11880,9 @@ function App() {
           headerBg → the tint covers ONLY the first (header) row, not the rows below (e.g. GET's where-conditions);
           `bottom:calc(100% - X)` puts its lower edge X from the TOP, where X = the header row + symmetric pt padding. */}
       <div data-nf="st-tint" className={"absolute rounded-lg transition-opacity pointer-events-none " + ((active||dim) ? "opacity-100" : "opacity-0 group-hover:opacity-100")}
-        style={{ top:0, bottom: headerBg ? `calc(100% - ${2*pt + HEAD}px)` : `${bgBottom}px`, left:bgLeft, right:bgRight, background: dim ? (dimBg||hoverBg||"var(--panel2)") : (hoverBg||"var(--panel2)") }}/>
+        style={{ top:0, bottom: headerBg ? `calc(100% - ${2*pt + HEAD}px)` : `calc(${bgBottom}px + var(--hfh, 0px))`, left:bgLeft, right:bgRight, background: dim ? (dimBg||hoverBg||"var(--panel2)") : (hoverBg||"var(--panel2)") }}/>
       {/* persistent green border once the node's form is confirmed "Good to go" */}
-      {okBorder && <div className="absolute rounded-lg pointer-events-none" style={{ top:0, bottom:`${bgBottom}px`, left:bgLeft, right:bgRight, border:"1px solid var(--rdy-bd)" }}/>}
+      {okBorder && <div className="absolute rounded-lg pointer-events-none" style={{ top:0, bottom:`calc(${bgBottom}px + var(--hfh, 0px))`, left:bgLeft, right:bgRight, border:"1px solid var(--rdy-bd)" }}/>}
       {/* rail — DOUBLE line on the main path + parallel (action/get/wait) branches; SINGLE line on condition
           branches (user 2026-07-16). `doubleRail` decides. Both centred on the 9px marker. */}
       {noRail ? null : (doubleRail
@@ -11737,7 +11970,8 @@ function App() {
           <svg width="10" height="10" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/></svg>
           <span className="text-[length:var(--fs-105)] font-medium whitespace-nowrap">Add step</span>
         </button>}
-      {help && head && <div data-nf="st-helpflow" className="relative pointer-events-none" style={{ paddingTop:"10px", paddingBottom:"6px" }}>
+      {/* the hover tint / ready border stop ABOVE the in-flow help card: its live height → --hfh on the row (user 2026-12-07) */}
+      {help && head && <div data-nf="st-helpflow" ref={(el)=>{ if(!el||el.__ro) return; el.__ro=new ResizeObserver(()=>{ const st=el.parentElement; if(st) st.style.setProperty("--hfh", el.offsetHeight+"px"); }); el.__ro.observe(el); }} className="relative pointer-events-none" style={{ paddingTop:"10px", paddingBottom:"6px" }}>
         <div className="w-72 p-3.5 rounded-xl" style={{background:"var(--pop-bg)", border:"1px solid var(--border2)", boxShadow:"var(--shadow-sm)"}}><HelpCard help={help} /></div></div>}
     </div>
     );
@@ -13569,7 +13803,7 @@ function App() {
         <div data-canvas className="flex-1 overflow-y-auto relative">
           <div className="canvas-layer"></div>
           {/* pb clears the floating toolbar (absolute bottom-6, ~80px tall) so the END / Add-step never scroll under it */}
-          <div ref={flowColRef} className="relative z-10 mx-auto px-8 pb-[140px] min-h-full flex flex-col" style={{width:"fit-content", minWidth:"min(720px, 100%)", maxWidth:"900px", paddingTop:"20vh", ...(EMBED && lzoom!==1 ? {zoom:lzoom} : {})}}>
+          <div ref={flowColRef} className="relative z-10 mx-auto px-8 pb-[140px] min-h-full flex flex-col" style={{width:"min(900px, 100%)", maxWidth:"900px", paddingTop:"20vh",   /* a FIXED width (was fit-content, 720–900): the column re-centred whenever a row grew as blanks filled, so the whole flow jumped sideways (user 2026-12-07) */ ...(EMBED && lzoom!==1 ? {zoom:lzoom} : {})}}>
             {/* MERGE CONNECTOR WIRE (v5.16) — a hover-only dashed line from a feeding branch to its merge, in the merge
                 accent. Spans the whole flow column so it can link two far-apart rows; pointer-events:none so it never blocks. */}
             <svg className="merge-wire-layer" width="100%" height="100%" style={{ position:"absolute", inset:0, overflow:"visible", pointerEvents:"none", zIndex:20 }} aria-hidden="true">
@@ -15044,7 +15278,9 @@ function App() {
         const pubBlocked = !canPublish;                          // the main "Save & Publish" segment gates on validity (Unpublish/Save-only stay reachable via the chevron)
         // While ANY right-side section is open, the bar's controls are all disabled — collapse it into a
         // minimized pill whose single control closes the open panel (which then expands the bar back).
-        if (anyRightPanel) {
+        // (user 2026-12-07) the FULL toolbar stays while a sidebar is open — zoom, fit, guide, shortcuts, undo, redo,
+        // reset all still work, re-centred over the free canvas. The old minimized "× Close panel" pill is off.
+        if (false && anyRightPanel) {
           return (
             <div data-nf="bar" className="absolute left-1/2 bottom-6 z-40 flex items-center px-2 py-2.5 rounded-2xl"
               style={{ background:"var(--panel)", boxShadow:"var(--shadow-float)",
@@ -15125,7 +15361,7 @@ function App() {
               {sep}
               <Tool onClick={undo} title="Undo" kbd={["Ctrl","Z"]} keep="undo">{NI('<path d="M4 8h10a5.5 5.5 0 0 1 0 11H8"/><path d="M7.5 4.5 4 8l3.5 3.5"/>')}</Tool>
               <Tool onClick={redo} title="Redo" kbd={["Ctrl","⇧","Z"]} keep="redo">{NI('<path d="M20 8H10a5.5 5.5 0 0 0 0 11h6"/><path d="M16.5 4.5 20 8l-3.5 3.5"/>')}</Tool>
-              <Tooltip label="Reset" kbd={["⇧","R"]} side="top"><button data-nf="bartext" onClick={reset}>{NI('<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M21 4v5h-5"/>')}Reset</button></Tooltip>
+              <Tooltip label="Reset" kbd={["⇧","R"]} side="top"><button data-nf="bartext" onClick={askReset}>{NI('<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M21 4v5h-5"/>')}Reset</button></Tooltip>
               {/* no "Detached N" toolbar button (user 2026-11-05): detached steps are never folded or stored away — the stack
                   stays on screen until each piece is reattached or deleted */}
             </div>); })() : (
@@ -15147,7 +15383,7 @@ function App() {
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M15 14l5-5-5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M20 9H9a5 5 0 000 10h3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
             </Tool>
             {/* RESET — labeled + the standard circular reset glyph (rotate-ccw), the universally recognized "reset" icon (user 2026-07-05) */}
-            <Tooltip label="Reset" kbd={["⇧","R"]} side="top"><button onClick={reset}
+            <Tooltip label="Reset" kbd={["⇧","R"]} side="top"><button onClick={askReset}
               className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-lg text-[length:var(--fs-13)] font-medium transition-colors hover:bg-[var(--pop-hover)]"
               style={{ color:"var(--muted)" }}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M3 9a9 9 0 1 1-2.24 5.94" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M3 4v5h5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>

@@ -7,3 +7,6 @@ Thumbs.db
 # Playwright screenshots captured while exploring the reference builder —
 # session artefacts, not part of the prototype
 .playwright-mcp/
+
+# Dev-build audit screenshots (uploaded to the audit artifact) — not part of the prototype
+.audit-r7/
