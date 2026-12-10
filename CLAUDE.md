@@ -625,6 +625,35 @@ Functional edits made inside V8 (all in `linear/index.html`):
   card — white, rounded-xl, green `--rdy-bd` border once set, no chevron.
 - **Create summary** (sidebar): "Create a Service Request from [a catalog
   item] with Priority as High".
+- **Condition values in the sentence** (user 2026-12-10): several picks on a
+  one-choice list read "priority is Urgent / Low / Medium" — "is one of" is
+  gone (`TYPE_OPS.enum` = is · is not); multi-value fields (`multi:true`:
+  tags everywhere, watchers, used by, cc emails) use `MULTI_OPS` = contains ·
+  contains all of · contains none of · is empty · is not empty and read
+  "tags contains vip / major +2" (see the separator rule below); text "contains / does not contain" join with
+  " / ", "must contain" with ", " (multi-value words are now "includes any of / all of / none of", see below). First 3 values then "+N" (`joinVals`,
+  `condValShown`); "is empty" hides the value blank (`noValOp`); old docs'
+  ops show in today's words (`opShown`). Comparison with the 185 server +
+  a playground of every field: the "Condition fields: ours vs the 185
+  server" claude.ai artifact (three tabs: Compare with 185 · Operator changes ·
+  Playground of every field per module, grouped by the 185 data type).
+- **Value separator = what the operator means** (user 2026-12-10, `ALL_VAL_OPS`): an "any" / "none" operator (is, is not,
+  contains, contains none of, does not contain) joins values with " / " ("tags contains vip / major"); an "all" operator
+  (contains all of, must contain) joins with ", " ("tags contains all of vip, major").
+- **Operators = the 185 server, per field** (user 2026-12-10). Source of truth: `workflow-ifelse-fields-operators-by-module.md`
+  (the user's export of the qualification API). `OPS185` / `ADD185` (generated, just above `conditionFieldsFor`)
+  give each text / number / duration / date / yes-no / multi-value field ITS OWN list in our words (`opsFor` reads
+  `f.ops` first) and add the fields we lacked (121 across Problem / Change / Release / Task / Asset Movement / User…).
+  Lists too: In / Not In → is / is not, Is Null → is blank, Equal-only lists (scope, user type, parent module) = a
+  one-choice "is". "requester" (Request) is now a people list (was "the requester is a VIP" — VIP request covers that);
+  manufacturer (Hardware / CMDB) is a pick list. Overdue = `flag:true` ("IF overdue", no operator). All 371 match. Words: Equal→is (date: is on), Greater / Less Than→is greater / less than (date:
+  **is later / earlier than** — kept apart from Before / After on the user's choice), Between→is between [a] and [b],
+  Exactly / Between Next·Last→"is exactly [7] [days] from now / ago", "is between [2] and [7] [days] from now / ago",
+  Is Blank→is blank; Yes / No = "is" only; multi-value = **includes any of / includes all of / includes none of**.
+  `valKind` / `opClass` / `DATE_TAIL` drive the value shape (range = second blank `value2`, `pickClauseValue2` /
+  `pickPathValue2`); `opPatchClause` clears the value when the op's shape changes; `f.many` = "is / is not" take
+  several typed values (IP address, host name). Per-field log: `CONDITION-CHANGES-185.md`. Asset Movement now maps
+  to `ASSET_MOVEMENT_COND` (it used to fall into `ASSET_COND`).
 - **Search highlight** in every list popup is yellow (`SEARCH_MARK`, `#FDE68A`).
 - **List popup spacing / tint** (shared `Popover`, user 2026-12-08): the FIRST
   group header sits right under the title (`pt-0`, later headers `pt-2.5`,
@@ -728,6 +757,7 @@ Reference docs in the repo root (generated this project):
 - `PICKER-INVENTORY.md`: where multi-select pickers are used.
 - `OPERATORS.md`: Linear vs the real product's operators, side by side.
 - `CONDITION-FIELDS.md`: every condition key · operator · value, by record type.
+- `CONDITION-CHANGES-185.md`: every field changed / added to match the 185 server, by data type (generated).
 
 **Detached steps (Linear view, skin sections 47–76).** Detaching = removing
 the CONNECTION between two nodes (the real product's node builder: hovering a

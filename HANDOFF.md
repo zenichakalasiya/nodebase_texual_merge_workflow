@@ -1,54 +1,56 @@
-# Handoff — 2026-12-10 17:02
+# Handoff — 2026-12-10 22:55
 
 ## Read first
 
-In `CLAUDE.md`, under "Linear view", read these bullets:
-- "Default record", "Execute app integration", "Step search", "One card style on the canvas" and "Create summary": the fixes from the UX Review.
-- "Periodic triggers read RUNS for…": the cron part changed (the expression is a blank in the sentence now, and its popup was redone).
-- The Detach section: there is a new "Detach 3 · No detach" option.
+In `CLAUDE.md`, under "Linear view", read the condition bullets: "Condition values in the sentence", "Value separator", and "Operators = the 185 server, per field". This session rebuilt every IF / Else condition field's operators to match the 185 server.
 
-The builder changes are in `linear/index.html`. The Detach option is also in `workflow-chrome.js`.
+The per-field record is in `CONDITION-CHANGES-185.md`.
 
 ## What we worked on this session
 
-1. Fixed the findings the user picked from the "Workflow Builder UX Review" artifact, and updated the artifact.
-2. Redid the cron trigger: removed the card under the sentence and cleaned up the popup.
-3. Added a third Detach design option.
+Made every condition field in the Linear view match the 185 server's qualification export (`workflow-ifelse-fields-operators-by-module.md`, the user's file: 11 modules, 371 fields): operators, the words they read as, and the kind of value each takes. Built and kept up to date the "Condition fields: ours vs the 185 server" artifact (public): https://claude.ai/artifact/Fudyrk4jTGoyq1bftCYrAZ
 
 ## Completed
 
-**UX Review fixes** (artifact https://claude.ai/artifact/NwZcNGRTVmPxrM3JCttvxh now shows 15 resolved):
-- Steps with no record picked default to the trigger's record (`defRec`).
-- An IF that names its record reads "IF the Incident's field" (`condSubjShown`).
-- Wording fixes:
-  - Slack: "post a message about the Incident in Slack" (`INTEG_WORDS`, `noVerb`).
-  - Approval: "ask for approval", now lowercase.
-- Step search:
-  - These words now find steps: if, IF / Else, else, condition, branch, merge, wait, loop.
-  - IF / Else and Branching show up as their own results, and picking one opens its field list.
-  - 1–2 letter words only match at the start of a word, so "if" no longer finds "notification".
-- The Assign card on the canvas now looks like the step summary card: white, green border, no chevron.
-- The Create summary reads "Create a Service Request from [a catalog item] with … as …".
-- Removed from the artifact: "Slack step has no verb" and "Views hold separate workflows".
+- **All 371 source fields now match: 0 different, 0 missing.** 226 were resolved today. 53 of our fields are not in the file ("only in ours").
+- **Per-field operators.** `OPS185` / `ADD185`, generated, sit just above `conditionFieldsFor` in `linear/index.html`. `opsFor` reads `f.ops` first.
+- **Operator words**:
 
-**Cron:**
-- The sentence reads "for records on a custom schedule [a cron expression]". The white card under it is gone.
-- Hovering over the filled blank shows the meaning in words.
-- The popup is 400px wide and has:
-  - one large fixed-width field;
-  - one help line, which shows the meaning in words once you type and turns red if there aren't 5 parts;
-  - an underlined link "Build an expression with Crontab Guru" with an external-link icon;
-  - Apply. Apply and Enter only work with 5 parts.
+  | Type | 185 operator | Ours now |
+  |---|---|---|
+  | List | In / Not In | is / is not |
+  | List | Is Null | is blank |
+  | Number / duration | Equal, Greater Than, Less Than | is, is greater than, is less than |
+  | Date | Greater Than / Less Than | is later than / is earlier than (Before / After are kept separate) |
+  | Date | Exactly Next / Last, Between Next / Last | is exactly [7] [days] from now / ago; is between [2] and [7] [days] from now / ago |
+  | Multi-value | Any / All / None Member Exist | includes any of / all of / none of |
+  | Yes / No | Equal | is (no "is not") |
 
-**Spacing:**
-- `Template` now keeps the space between two blanks. Before, every schedule sentence read "recordson".
-
-**Detach 3 · No detach** (in the top bar's Detach switch):
-- Hides the stack of detached cards.
-- Shows no detach icons.
-- The default is still Detach 2.
-
-**Tested:** every item above was checked with Playwright, with no console errors.
+- **Value shapes follow the operator** (`valKind`, `opClass`, `DATE_TAIL`, `opPatchClause`):
+  - A range op gets a second blank (`value2`, filled by `pickClauseValue2` / `pickPathValue2`).
+  - "is blank" has no value blank.
+  - Separators: "any" / "none" ops join values with " / "; "all" ops join with ", ".
+- **Flags.** Overdue is a flag (`flag:true`): "IF overdue", with no operator and no value.
+- **List fields**:
+  - 49 list fields added: Problem / Change / Release requester, template, approval…; Task type / stage; Asset Movement; User scope / time zone… Their values are sample data.
+  - "requester" (Request) is now a people list.
+  - manufacturer (Hardware / CMDB) is now a pick list.
+- **Bugs fixed:**
+  - `openClauseValue`'s `const op` had been swallowed by a comment.
+  - "Asset Movement" was routed to `ASSET_COND`.
+- **Artifact tabs:**
+  - **Compare with 185.**
+  - **Operator changes:** by data type, 185 operator → our words, and a field-by-field table of removed / added / now.
+  - **Playground:** every field per module, grouped by the 185 data type, with a "Show each field's operators" toggle.
+- **Tested with Playwright, no console errors:**
+  - date ranges, relative dates and "is blank";
+  - "hours to resolve is between 4 and 24";
+  - "tags includes all of vip, major";
+  - the overdue flag;
+  - "requester is Priya Nair / Sara Khan";
+  - "support level is blank";
+  - sentiment;
+  - every operator of every Problem field in the playground (148 combinations).
 
 ## In progress
 
@@ -56,25 +58,24 @@ Nothing is half-done.
 
 ## Next steps
 
-- Not checked yet:
-  - a Create summary with extra fields filled in;
-  - other sentences outside triggers that have two blanks next to each other (they should now get a space);
-  - the cron popup in the dark theme.
-- From the earlier handoff, still open:
-  - The user may want a **Yearly** schedule. Ask first.
-  - Split path, Merge, the Node view sidebars and the dark theme haven't been reviewed in depth.
-  - 13 audit items weren't re-checked in the dev build.
+- Not clicked in the builder yet:
+  - IP address multi-value entry (`f.many`);
+  - manufacturer and the new Task / User / Asset Movement lists;
+  - the Get records / Wait / Loop pickers with the new operators.
+- List values are placeholders. The 185 file has operators but no values, so ask the user for real value lists if needed.
+- The 53 "only in ours" fields: ask the user whether to keep or drop them.
 
 ## Decisions made
 
-- The cron expression is a blank in the sentence, not a card. The user asked for this.
-- The cron popup has no per-part boxes, only one help line. The user asked for this.
-- "No detach" only hides the cards and keeps the sample pieces in the doc, so switching back shows them again.
-- "Search can't find the step names" was fixed by filtering, not by ranking: short words must match the start of a word. Matches are not ranked "whole words first".
+- Dates keep all 14 operators, with "is later / earlier than" kept apart from "is before / after". This was the user's choice.
+- Multi-value words are "includes any of / all of / none of". The user picked the recommended option.
+- "requester" became a people list. VIP request (Yes / No) already covers the old "requester is a VIP".
+- Request's "Created Date" and "Created Time" are one field in ours, "created date".
 
 ## Gotchas & notes
 
-- Patch scripts run through bash can lose `\s` in regexes. Check after patching, or use the Edit tool.
-- Standalone `linear/index.html?embed=1` shows a "Maybe later" modal. Playwright scripts must close it first.
-- In the cron popup, a Playwright `keyboard.type` after clicking the blank didn't reach the field. Use `fill()`.
+- The scratchpad generators (`gen185.js`, `compare2.js`, `mklog.js`) are not in the repo. `OPS185` / `ADD185` were pasted into `linear/index.html` from `block185.js`.
+- To republish the artifact, pass `shared_live:"public"` and `artifact_title:"Condition fields: ours vs the 185 server"`.
+- Bash `node -e` loses `\s` and `\'` in regexes and strings. Use the Edit tool or a script file instead.
+- Standalone `linear/index.html?embed=1` shows a "Maybe later" modal. Close it first in Playwright.
 - Keep the internal demo server address out of the repo and the artifacts.
