@@ -371,7 +371,7 @@ function DateTimePicker({ value, onApply }) {
     </div>); }
 const PERIODIC_RECS = ["Requests","Incidents","Service Requests","Problems","Changes","Releases","Hardware Assets","Software Assets","CIs","Users","Tasks"];
 
-const PLACEHOLDER = { start:"a date and time", /* time / date are separate blanks again (2026-12-08) */ days:"which days", months:"month", sched:"how often", iv:"how often", cron:"cron expression", act:"new activity", what:"an update", sub:"which", module:"record", field:"field", value:"a value", change:"updated", from:"any", to:"a value", cadence:"how often", prec:"records",
+const PLACEHOLDER = { start:"a date and time", /* time / date are separate blanks again (2026-12-08) */ days:"which days", months:"month", sched:"how often", iv:"how often", cron:"a cron expression", act:"new activity", what:"an update", sub:"which", module:"record", field:"field", value:"a value", change:"updated", from:"any", to:"a value", cadence:"how often", prec:"records",
   weekday:"a weekday", dom:"which day", time:"a time", date:"a date" };
 
 const TRIGGER_TYPES = [
@@ -646,7 +646,7 @@ const EMBED_ACTIONS_DOC = {
     { id:"d6",  kind:"action", action:"send_email", arg:"the requester", data:{} },
     { id:"d7",  kind:"action", action:"http_request", data:{} },
     { id:"d8",  kind:"action", action:"run_plugin" },
-    { id:"d9",  kind:"action", action:"execute_integration", arg:"Slack" },
+    { id:"d9",  kind:"action", action:"execute_integration", arg:"Slack", integration:"Send message" },
     { id:"d10", kind:"action", action:"create_announcement" },
   ],
 };
@@ -681,7 +681,7 @@ const EMBED_DEMO_DOC = {
           { id:"e_b3", combiner:"and", clauses:[{ field:"priority", op:"is", value:"Low" }], children:[
             { id:"e_w2", kind:"delay", mode:"for", amount:1, unit:"hours", hours:"calendar" },
             { id:"e_http", kind:"action", action:"http_request", data:{} } ] } ],
-          otherwise:{ id:"e_bo", children:[ { id:"e_int", kind:"action", action:"execute_integration", arg:"Slack" } ] } } ] },
+          otherwise:{ id:"e_bo", children:[ { id:"e_int", kind:"action", action:"execute_integration", arg:"Slack", integration:"Send message" } ] } } ] },
       otherwise:{ id:"e_mto", children:[ { id:"e_a2", kind:"action", action:"assign", arg:"the IT Head" } ] } },
   ],
   // SAMPLE detached pieces, as if detached in the Node view by deleting a connection (user 2026-11-20, step 1 of 2:
@@ -946,8 +946,9 @@ const popMatch = (i, qq) => {
   }
   // NB: `sub` (the description line) is deliberately NOT searched — matching a row via its subtext (and then
   // highlighting a word there while the visible LABEL doesn't match) reads as confusing, not helpful (user 2026-07-10).
-  const hay = [i.label, i.keywords, i.crumb].filter(Boolean).join(" ");
-  return tokenMatch(hay, qq);
+  const hay = [i.label, i.keywords, i.crumb].filter(Boolean).join(" ").toLowerCase();
+  // a 1-2 letter word matches only at a word start ("if" ≠ the letters in "notification") — user 2026-12-08
+  return toks.every(t => t.length<=2 ? new RegExp("(^|[^a-z0-9])"+t.replace(/[^a-z0-9]/g, c => "\\" + c)).test(hay) : hay.includes(t));
 };
 // Resolve a search string to a SECTION-WISE morph, or null (→ the normal menu/filter runs). For each matched
 // module we emit an "Event Trigger › <Module>" section header + its create/update/archive rows (user 2026-07-10:
@@ -1181,7 +1182,8 @@ function triggerView(trigger) {
                                      disp:{ ...SD, sched:"every", months:monthsText(v.months), dom:domText(v.dom) }, tips:{ months:monthsTip(v.months) }, note:skipNote(v) };
     // interval: "every 30 minutes starting from {date} at {time}" — the time is the FIRST run
     if (sc==="every")       return { tpl:"for {prec} {sched} {iv} starting from {date} at {time}", slots:[PR,S,{key:"iv",options:"__iv"},DT,TM], disp:SD };
-    if (sc==="on a custom schedule") return { tpl:"for {prec} {sched}", slots:[PR,S,{key:"cron",options:"__cron"}], cron:true };   // the expression = a card under the sentence
+    // cron (user 2026-12-10): the expression is a blank IN the sentence (was a white card under it); hover = plain words
+    if (sc==="on a custom schedule") return { tpl:"for {prec} {sched} {cron}", slots:[PR,S,{key:"cron",options:"__cron"}], tips: v.cron ? { cron:cronPlain(v.cron) } : undefined };
     return { tpl:"for {prec} {sched}", slots:[PR,S] }; }
   // LEGACY (no longer creatable from the menu, kept so old seeded docs still render): date_reached + periodically
   if (id==="date_reached") return { tpl:"{date} is reached", slots:[{key:"date",options:"__date"}] };
@@ -1482,6 +1484,14 @@ const SIGNATURE_TEMPLATES = ["Asset handover acknowledgement","IT policy accepta
 const REL_MODULES = ["Hardware Asset","Software Asset","Non-IT Asset","CMDB"];
 // Execute app integration (v8) — dummy integrations per app (the sentence's {integration} blank) and the input-mapping
 // KEYS offered by the "Select key" dropdown (the platform's key list; same for every integration for now).
+// the record a step acts on / a condition checks when none was picked: the TRIGGER's record (user 2026-12-08 — was the
+// newest record in scope, so "send an email about the Service Request" after a Create). No trigger record (periodic) → newest.
+const defRec = (scope) => scope.find(r=>r.from==="trigger") || scope[scope.length-1];
+// Execute app integration reads as a sentence: "post a message about the Incident in Slack" (user 2026-12-08)
+const INTEG_WORDS = { "Send message":"post a message", "Post message":"post a message", "Create channel":"create a channel", "Invite user to channel":"invite a user to a channel",
+  "Create team":"create a team", "Add member":"add a member", "Create issue":"create an issue", "Update issue":"update an issue", "Add comment":"add a comment",
+  "Transition issue":"move an issue", "Create user":"create a user", "Disable user":"disable a user", "Reset password":"reset a password",
+  "Add user to group":"add a user to a group", "Suspend user":"suspend a user", "Assign application":"assign an application", "Trigger Zap":"start a Zap" };
 const APP_INTEGRATIONS = {
   "Slack":           ["Send message","Create channel","Invite user to channel"],
   "Microsoft Teams": ["Post message","Create team","Add member"],
@@ -1955,7 +1965,7 @@ function actionCatalogFor(mid) {
     ...(MODULE_ACTIONS[mid] || []).map(a=>({ ...a, icon:a.icon||I.flag })),
     // Functional areas (available to any workflow)
     { id:"run_approval", label:"run approval workflow", icon:I.status },
-    { id:"ask_approval", label:"ask for Approval", icon:I.status },
+    { id:"ask_approval", label:"ask for approval", icon:I.status },
     { id:"request_signature", label:"request Signature", icon:I.status }, // EMBED (node-based parity): Request Signature — record in the sentence, template in the drawer
     { id:"http_request", label:"make an HTTP request / webhook", icon:I.up },
     { id:"run_plugin",   label:"run a Plugin", icon:I.repeat },
@@ -3307,14 +3317,14 @@ const ADD_MENU = [
   { header:"Required" },
   { id:"action",    label:"Add action",    tag:"do", tone:"then", icon:I.play,    sub:"Do something automatically — assign, notify, update", rightIcon:SUB_CHEV },
   { header:"Flow control" },
-  { id:"condition", label:"Add condition", tag:"if", tone:"if", icon:I.diamond,  sub:"Continue only when a check is true", rightIcon:SUB_CHEV },
-  { id:"branching", label:"Split path", tag:"split", tone:"branch", sub:"Split the flow into parallel paths", rightIcon:SUB_CHEV,
+  { id:"condition", label:"Add condition", keywords:"if else condition check", tag:"if", tone:"if", icon:I.diamond,  sub:"Continue only when a check is true", rightIcon:SUB_CHEV },
+  { id:"branching", label:"Split path", keywords:"split parallel paths fork", tag:"split", tone:"branch", sub:"Split the flow into parallel paths", rightIcon:SUB_CHEV,
     icon:(<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="9" y="3" width="6" height="5" rx="1.2" stroke="currentColor" strokeWidth="1.7"/><rect x="3" y="16" width="6" height="5" rx="1.2" stroke="currentColor" strokeWidth="1.7"/><rect x="15" y="16" width="6" height="5" rx="1.2" stroke="currentColor" strokeWidth="1.7"/><path d="M12 8v3.5M6 16v-2.5h12V16" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/></svg>) },
   { header:"Timing & data" },
-  { id:"delay",     label:"Add wait",      tone:"util", icon:I.hourglass, sub:"Pause for a time, a date, or until a condition" }, // direct add (2026-07-03) — the ONE wait picker opens on the canvas, so no sub-panel chevron
-  { id:"get",       label:"Get records",   tone:"util", icon:I.records,   sub:"Fetch many records — steps below run for each" },
-  { id:"merge",     label:"Merge",         tone:"util", icon:I.merge,     sub:"Wait for a branch's paths to finish, then continue" },
-  { id:"loop",      label:"Loop",          tone:"util", icon:I.loop,      sub:"Repeat steps once for each item in a list" },
+  { id:"delay",     label:"Add wait",      keywords:"wait pause delay timer", tone:"util", icon:I.hourglass, sub:"Pause for a time, a date, or until a condition" }, // direct add (2026-07-03) — the ONE wait picker opens on the canvas, so no sub-panel chevron
+  { id:"get",       label:"Get records",   keywords:"get fetch find lookup records", tone:"util", icon:I.records,   sub:"Fetch many records — steps below run for each" },
+  { id:"merge",     label:"Merge",         keywords:"merge join combine gather", tone:"util", icon:I.merge,     sub:"Wait for a branch's paths to finish, then continue" },
+  { id:"loop",      label:"Loop",          keywords:"loop repeat each every iterate", tone:"util", icon:I.loop,      sub:"Repeat steps once for each item in a list" },
 ];
 // The lists a loop can run over (the "in …" slot). Realistic ITSM sources; user gave the first four.
 const LOOP_SOURCES = [
@@ -3339,11 +3349,11 @@ const COND_KIND_MENU = [
 // SAME rich shape as ADD_MENU (icon tiles + section headers) so the branch add-step menu looks identical to "What happens next".
 const BRANCH_MENU = [
   { id:"action",    label:"Add action",    tag:"do", tone:"then", icon:I.play,    sub:"Do something automatically — assign, notify, update" },
-  { id:"condition", label:"Add condition", tag:"if", tone:"if", icon:I.diamond,  sub:"Continue only when a check is true" },
+  { id:"condition", label:"Add condition", keywords:"if else condition check", tag:"if", tone:"if", icon:I.diamond,  sub:"Continue only when a check is true" },
   { header:"Timing & data" },
-  { id:"delay",     label:"Add wait",      tone:"util", icon:I.hourglass, sub:"Pause for a time, a date, or until a condition" },
-  { id:"get",       label:"Get records",   tone:"util", icon:I.records,   sub:"Fetch records to act on" },
-  { id:"loop",      label:"Loop",          tone:"util", tag:"soon", disabled:true, icon:I.loop, sub:"Repeat steps once for each item in a list" },
+  { id:"delay",     label:"Add wait",      keywords:"wait pause delay timer", tone:"util", icon:I.hourglass, sub:"Pause for a time, a date, or until a condition" },
+  { id:"get",       label:"Get records",   keywords:"get fetch find lookup records", tone:"util", icon:I.records,   sub:"Fetch records to act on" },
+  { id:"loop",      label:"Loop",          keywords:"loop repeat each every iterate", tone:"util", tag:"soon", disabled:true, icon:I.loop, sub:"Repeat steps once for each item in a list" },
 ];
 
 // plain-language help for newbies, with a small graphic. Shown at the top of each
@@ -5984,6 +5994,7 @@ function Popover({ anchor, anchorKey, items, flat, onPick, onActive, onClose, on
   const onSide = popSide(sideEl);   // opened from a sidebar field → width + V1/V2 rules
   const [hovItem, setHovItem] = useState(null); // the hovered item (incl. coming-soon) → drives rail help + its icon
   const [q, setQ] = useState("");
+  useEffect(() => { setQ(""); }, [title]);   // a new popup in the same place (search → IF / Else → its field) starts with an empty search
   const [val, setVal] = useState(typeof initVal==="string" ? initVal : "");
   // smart-value tab (Specific ↔ Smart value) — only meaningful when a `smart` config is passed to a value picker
   const [smartTab, setSmartTab] = useState(() => (smart && smart.init) || "specific");
@@ -6118,7 +6129,8 @@ function Popover({ anchor, anchorKey, items, flat, onPick, onActive, onClose, on
           return; }
         return;
       }
-      if (e.key==="Enter" && val && (inputType!=="textarea" || e.ctrlKey || e.metaKey)){ stop(); onPick({id:val,label:val}); onClose(); }   // single input → submit
+      if (e.key==="Enter" && val && below==="cron"){ stop(); const v = val.trim(); if (v.split(/\s+/).length===5) { onPick({id:v,label:v}); onClose(); } }   // cron: only a 5-part expression applies
+      else if (e.key==="Enter" && val && (inputType!=="textarea" || e.ctrlKey || e.metaKey)){ stop(); onPick({id:val,label:val}); onClose(); }   // single input → submit
     };
     document.addEventListener("keydown", onKey, true); // capture phase → run before the canvas handler
     return () => document.removeEventListener("keydown", onKey, true);
@@ -6478,6 +6490,28 @@ function Popover({ anchor, anchorKey, items, flat, onPick, onActive, onClose, on
       {smartExprFooter}
     </>, smart ? SMART_W : "w-52");
   }
+  // CRON (user 2026-12-10): its own clean, wider popup — title, one big monospace field, the five parts named under
+  // it a one-line help (empty) / live plain-words reading, then the Crontab Guru link left + Apply right (user 2026-12-10:
+  // no per-part boxes). Enter applies too (keydown above).
+  if (inputType && below==="cron") {
+    const parts = String(val||"").trim() ? String(val).trim().split(/\s+/) : [], ok = parts.length===5;
+    const apply = () => { if (ok) { onPick({ id:val.trim(), label:val.trim() }); onClose(); } };
+    return wrap(<div data-nf="cron-pop" className="p-4">
+      <div className="flex items-center gap-1.5 mb-3">{backBtn}<span className="text-[length:var(--fs-13)] font-semibold" style={{color:"var(--text)"}}>Cron expression</span></div>
+      <input data-nf="spec-input" type="text" autoFocus spellCheck={false} value={val} onChange={e=>setVal(e.target.value)} placeholder="0 9 * * 1-5"
+        className="w-full h-11 rounded-lg px-3 outline-none border border-[var(--border2)] focus:border-[var(--accent)] transition-colors"
+        style={{background:"var(--panel)", color:"var(--text)", fontFamily:"ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize:16, letterSpacing:".04em"}}/>
+      <div data-nf="cron-read" className="mt-2 text-[length:var(--fs-12)] leading-snug truncate" style={{color: !parts.length ? "var(--muted)" : ok ? "var(--text)" : "#b42318"}}>
+        {!parts.length ? "Minute · hour · day · month · weekday, e.g. 0 9 * * 1-5" : cronPlain(val)}</div>
+      <div className="mt-4 flex items-center justify-between gap-3">
+        <a data-nf="cron-link" href="https://crontab.guru/" target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 text-[length:var(--fs-12)] font-medium underline underline-offset-2 hover:opacity-80" style={{color:"var(--accent)"}}>
+          Build an expression with Crontab Guru
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+        <button type="button" data-nf="spec-apply" onClick={apply} disabled={!ok}
+          className="rounded-md px-3.5 h-8 text-[length:var(--fs-12)] font-semibold" style={{background:"var(--accent)", color:"#fff", opacity: ok ? 1 : .55, cursor: ok ? "pointer" : "default"}}>Apply</button>
+      </div>
+    </div>, "w-[400px]");
+  }
   if (inputType) {
     const anchorEl = (anchor && anchor.closest) ? anchor : (anchorKey ? document.querySelector('[data-anchor="'+anchorKey+'"]') : null);
     const cMode = popCommitMode(anchorEl);   // "enter" (sidebar) · "apply" (canvas)
@@ -6778,6 +6812,7 @@ function Template({ tpl, vals, onSlot, slotRef, ph, openKey, tips, anchorPrefix 
     if (m) { const k = m[1];
       return <Slot key={i} value={vals[k]} tip={tips && tips[k]} dataAnchor={anchorPrefix ? anchorPrefix + k : undefined} placeholder={(ph && ph[k]) || PLACEHOLDER[k] || k} open={k===openKey}
         innerRef={slotRef ? (el)=>slotRef(k, el) : undefined} onClick={(e)=>onSlot(k,e)} />; }
+    if (!p.trim()) return " ";   // a space between two blanks ("{prec} {sched}") — Word drops it, so the blanks ran together
     return <Word key={i}>{p}</Word>;
   });
 }
@@ -7566,7 +7601,7 @@ function App() {
     const scope = path ? recordsInScope(path) : [];
     if (!scope.length) return null;
     return (node && node.record && scope.find(r=>r.id===node.record))
-        || scope[scope.length-1];
+        || defRec(scope);
   };
   const triggerModName = () => triggers[0] && triggers[0].vals && triggers[0].vals.module;
   // CONDITION field catalog for a node: a Get filters its OWN module; a CHECK IF / branch / WAIT-for-event filters
@@ -7627,6 +7662,10 @@ function App() {
     (i)=>{ if (i.id!==currentBuild) window.location.href = i.id; },
     "Experiments", { noSearch:true, selected: currentBuild, initActive: -1 });
   const [pop, setPop] = useState(null);
+  // a search-only "IF / Else" / "Branching" row: the menu's own "Add condition" pick runs, then its chooser is answered
+  const autoSubRef = useRef(null);
+  useEffect(() => { const a = autoSubRef.current; if (!a) return; autoSubRef.current = null;
+    if (pop && pop.title==="Add condition" && pop.onPick) pop.onPick((pop.items||[]).find(x=>x.id===a) || { id:a }); }, [pop]);
   const [confirmDlg, setConfirmDlg] = useState(null); // { title, body, confirmLabel, onConfirm } → a centered modal confirm
   // When the right-side DRAWER opens, dismiss any open canvas popover. The outside-close guard (Popover) skips
   // closing on a mousedown that lands on a drawer-opener card (the form-node "Set up" card etc.) so its click
@@ -7759,7 +7798,7 @@ function App() {
       else if (m.wf === "pickver" && ["1","2"].includes(m.v)) setPickVer(m.v);
       else if (m.wf === "textver" && ["A","B","C","D"].includes(m.v)) setTextVer(m.v);
       else if (m.wf === "dtver" && ["1","2"].includes(m.v)) setDtVer(m.v);
-      else if (m.wf === "dtrail" && ["1","2"].includes(m.v)) setDtRail(m.v);
+      else if (m.wf === "dtrail" && ["1","2","3"].includes(m.v)) setDtRail(m.v);   // 3 = No detach: no detached cards at all (user 2026-12-10)
       else if (m.wf === "trigver" && ["1","2"].includes(m.v)) { TRIG_V2 = m.v==="2"; setPop(null); setOpenSlot(null); setTrigVer(m.v); }   // Trigger design: 1 two triggers · 2 one sentence (user 2026-11-18)
       else if (m.wf === "dtcancel" && dtCancel.current) dtCancel.current();   // a click outside the Linear view unpicks a picked piece (user 2026-11-12)   // Detach design: 1 Panel · 2 Popover (user 2026-11-05)
       else if (m.wf === "popver" && ["1","2"].includes(m.v)) { setPop(null); setOpenSlot(null); setPopVer(m.v); }
@@ -8251,14 +8290,6 @@ function App() {
   const trigExtras = (t) => { const v = triggerView(t), note = v.note;
     return <>
       {note && <span data-nf="trig-note" className="block mt-1.5 text-[length:var(--fs-12)] rounded-lg px-2.5 py-1.5 w-fit" style={{color:"#b42318", background:"#fdecec"}}>{note}</span>}
-      {v.cron && <span data-nf="cron-card" data-anchor={`trig:${t.id}:cron`} role="button" tabIndex={0} onClick={(e)=>pickTriggerSlot(t,"cron",e)} ref={(el)=>setTriggerSlotRef(t.id,"cron",el)}
-        className="mt-2 flex items-center gap-3 w-fit min-w-[260px] rounded-xl px-3 py-2 cursor-pointer" style={{background:"#fff", border:"1px "+(t.vals.cron?"solid":"dashed")+" var(--border2)"}}>
-        <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{background:"var(--c-when-bg)", color:"var(--c-when)"}}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
-        <span className="flex flex-col leading-tight">
-          <span className="text-[length:var(--fs-13)] font-semibold" style={{color: t.vals.cron ? "var(--text)" : "var(--faint)", fontFamily: t.vals.cron ? "ui-monospace, monospace" : undefined}}>{t.vals.cron || "Add a cron expression"}</span>
-          <span className="text-[length:var(--fs-11)]" style={{color:"var(--muted)"}}>{t.vals.cron ? cronPlain(t.vals.cron) : "Cron expression"}</span></span>
-      </span>}
     </>; };
   const domModeRef = useRef("date"), domOccRef = useRef("first");
   const domItems = (t) => { const mode = domModeRef.current, cur = t.vals.dom;
@@ -8291,7 +8322,7 @@ function App() {
     if (slot.options==="__iv") { const m = String(t.vals.iv||"").match(/^(\d+) (\w+?)s?$/);
       return openK(el, [], (i)=>{ const n = i.id.amount, u = i.id.unit; updateTrigger(t.id, "iv", n + " " + (n===1 ? u.replace(/s$/,"") : u)); }, title,
         { back, duration:{ title:"Interval · repeat every", units:["minutes","hours","days"], unit: m ? m[2]+"s" : "minutes", amount: m ? +m[1] : null } }); }
-    if (slot.options==="__cron") return openK(el, [], setter, title, {inputType:"text", back, below:"cron"});
+    if (slot.options==="__cron") return openK(el, [], setter, title, {inputType:"text", back, below:"cron", initVal:t.vals.cron || ""});
     // field-changed from / to (user 2026-12-07, review): "Any" capitalised in the list (the sentence keeps "any"),
     // priority-style values get their colour dot, and an unset "from" ticks Any — it IS the current value.
     const ft = slot.key==="from" || slot.key==="to";
@@ -9211,7 +9242,11 @@ function App() {
     // whichever section has no matches for the current query.
     return [
       { header:"Steps", strong:true },
-      ...browseItems.filter(i=>i.header || (i.id && !i.disabled && !String(i.id).startsWith("pop:"))), // the menu's own nodes stay findable while typing, WITH their category headers (Required / Flow control / Timing & data — user: keep the categorisation); Popular chips excluded — their leaves already live in the Actions section
+      // Merge stays findable while greyed (its hint says why). Right after "Add condition": its two kinds by name
+      // (user 2026-12-08) — picking one = "Add condition" + that kind, in one go.
+      ...browseItems.filter(i=>i.header || (i.id && (!i.disabled || i.id==="merge") && !String(i.id).startsWith("pop:"))).flatMap(i => (i.id==="condition" && !i.disabled) ? [i,
+        { id:"s:ifelse", _sub:"ifelse", label:"IF / Else", crumb:"Add condition", keywords:"if else condition check true false", tone:"if", icon:I.diamond, sub:"One check, two paths" },
+        { id:"s:branch", _sub:"branch", label:"Branching", crumb:"Add condition", keywords:"branch branching paths route or if", tone:"if", icon:I.diamond, sub:"Separate paths, each with its own check" } ] : [i]), // the menu's own nodes stay findable while typing, WITH their category headers (Required / Flow control / Timing & data — user: keep the categorisation); Popular chips excluded — their leaves already live in the Actions section
       ...(noRecord ? [] : [                                       // gated: no Actions section until a source exists
       { header:"Actions", strong:true, rule:true },              // rule = divider line above (WhatsApp-clear split)
       ...(avail.has("send_notification") ? [{ id:"mf:send_notification", label:"Send notification", crumb:"Action › Communicate", keywords:"notify notification send message", _leaf:{ a:"send_notification" }, help:ACTION_HELP.send_notification }] : []),
@@ -10195,9 +10230,12 @@ function App() {
     else if (isGroup) { avatar = groupTile(GROUP_GLYPH); title = str; sub = groupCount(str)+" members"; }
     else              { avatar = <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{border:"1.5px dashed var(--border2)", color:"var(--faint)"}}>{kind==="group"?GROUP_GLYPH:PERSON_GLYPH}</span>; } // EMPTY placeholder
     const empty = !title;
-    return <button type="button" data-nf="vcell" data-anchor={slotKey} data-refval={sk==="ref" || undefined} title={(title && sub) ? `${sk==="ref" ? valueDisplay(v, true) : title} — ${sub}` : (title || valueDisplay(v, true) || undefined)} onClick={(e)=> onEdit ? onEdit(e) : openFieldValue(dpath, fd, v, commit, slotKey, e.currentTarget)}
-      className="w-full rounded-lg border px-3 py-2.5 flex items-center gap-3 text-left transition-colors hover:bg-[var(--pop-hover)]"
-      style={{ background:"var(--panel2)", borderColor: opened?"var(--accent2)":"var(--border2)" }}>
+    // ON THE CANVAS (the Assign step's card, slotKey "avcard:…") it is drawn like every other step's summary card —
+    // white, same radius, a green border once set, no chevron (user 2026-12-08: "one card style for a finished step")
+    const onCanvas = String(slotKey||"").startsWith("avcard:");
+    return <button type="button" data-nf={onCanvas ? "avcard" : "vcell"} data-anchor={slotKey} data-refval={sk==="ref" || undefined} title={(title && sub) ? `${sk==="ref" ? valueDisplay(v, true) : title} — ${sub}` : (title || valueDisplay(v, true) || undefined)} onClick={(e)=> onEdit ? onEdit(e) : openFieldValue(dpath, fd, v, commit, slotKey, e.currentTarget)}
+      className={"w-full border px-3 py-2.5 flex items-center gap-3 text-left hover:bg-[var(--pop-hover)] " + (onCanvas ? "rounded-xl transition-all hover:shadow-[var(--shadow-sm)]" : "rounded-lg transition-colors")}
+      style={{ background: onCanvas ? "var(--panel)" : "var(--panel2)", borderColor: opened?"var(--accent2)":(onCanvas && !empty ? "var(--rdy-bd)" : "var(--border2)") }}>
       {avatar}
       <span className="flex flex-col min-w-0 flex-1 gap-0.5">
         {empty
@@ -10208,7 +10246,7 @@ function App() {
       {sk
         ? <span role="button" data-tip="Remove" onClick={(e)=>{ e.stopPropagation(); clearSmartValue(commit, slotKey); }} className="shrink-0 w-5 h-5 rounded flex items-center justify-center transition-colors hover:bg-[var(--pop-hover)]" style={{color:"var(--faint)"}}>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
-        : <svg className="shrink-0" width="13" height="13" viewBox="0 0 24 24" fill="none" style={{color:"var(--faint)"}}><path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+        : !onCanvas && <svg className="shrink-0" width="13" height="13" viewBox="0 0 24 24" fill="none" style={{color:"var(--faint)"}}><path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
     </button>;
   };
   // ── FORM-EDITOR TEXT / TEXTAREA value controls (user 2026-07-24) ─────────────────────────────────────────────
@@ -10547,7 +10585,7 @@ function App() {
     const scope = recordsInScope(path); if(!scope.length) return; // no referenceable record → nothing to write against
     const c = (node.clauses||[])[ci] || {};
     const f = c.field ? flowFD(node, c.field, path) : null;
-    const rec = condSubjectRec(path, node) || scope[scope.length-1];
+    const rec = condSubjectRec(path, node) || defRec(scope);
     // REOPEN an existing expression → load its string; first entry → seed the picked field (field-first) or blank (field-less)
     const seed = c.mode==="expr" ? (c.expr||"") : (f ? `#{${refShort(rec.label)} > ${f.label}} ` : "");
     const setVal = (v) => updateClause(path, ci, (v && v.expr!=null) ? { mode:"expr", field:null, op:null, value:null, expr:v.expr } : { mode:null, expr:null, field:null, op:"is", value:null });
@@ -10562,7 +10600,7 @@ function App() {
     const scope = recordsInScope(path); if(!scope.length) return;
     const c = ((node.paths[pi]||{}).clauses||[])[ci] || {};
     const f = c.field ? flowFD(node, c.field, path) : null;
-    const rec = condSubjectRec(path, node) || scope[scope.length-1];
+    const rec = condSubjectRec(path, node) || defRec(scope);
     const seed = c.mode==="expr" ? (c.expr||"") : (f ? `#{${refShort(rec.label)} > ${f.label}} ` : "");
     const setVal = (v) => updatePathClause(path, pi, ci, (v && v.expr!=null) ? { mode:"expr", field:null, op:null, value:null, expr:v.expr } : { mode:null, expr:null, field:null, op:"is", value:null });
     openExprBuilder(setVal, {expr:seed}, f?.label||"condition", scope, `${pathKey(path)}:p${pi}:c${ci}:expr`);
@@ -10701,11 +10739,11 @@ function App() {
   // the module whose fields an update node targets (record in scope → its field catalog)
   // the module NAME of the record a node acts on (create → its own type; others → the record in scope)
   const nodeModName = (path, node) => { if (!node) return null; if (node.action==="create") return node.arg;
-    const scope = recordsInScope(path); const rec = scope.find(x=>x.id===node.record) || scope[scope.length-1];
+    const scope = recordsInScope(path); const rec = scope.find(x=>x.id===node.record) || defRec(scope);
     return rec ? rec.label.replace(/^the\s+/i,"") : (triggers[0]&&triggers[0].vals&&triggers[0].vals.module); };
   const updateTargetFields = (path, node) => {
     const scope = recordsInScope(path);
-    const rec = scope.find(x=>x.id===node.record) || scope[scope.length-1];
+    const rec = scope.find(x=>x.id===node.record) || defRec(scope);
     const modName = rec ? rec.label.replace(/^the\s+/i,"") : (triggers[0]&&triggers[0].vals&&triggers[0].vals.module);
     return recordFieldsFor(modName);
   };
@@ -10951,7 +10989,7 @@ function App() {
   // the badge kind a value slot should render: its real smart kind, OR a "smart" preview while that slot's
   // popover sits on the Smart-value tab (so the badge appears the moment you switch tabs, for ref AND expr).
   const valueSmartKind = (c, slotKey) => smartKindOf(c.value) || (smartPreview===slotKey ? "smart" : null);
-  const recordLabel = (scope, recId) => { const r = scope.find(x=>x.id===recId); return r ? r.label : (scope.length ? scope[scope.length-1].label : null); };
+  const recordLabel = (scope, recId) => { const r = scope.find(x=>x.id===recId); return r ? r.label : (scope.length ? defRec(scope).label : null); };
   const pickRecord = (path, scope, e) => { setOpenSlot(`${pathKey(path)}:record`); open(e.currentTarget, scope.map(r=>({id:r.id,label:r.label})), (i)=>update(path,{record:i.id}), "Which record", {noSearch:true, selected:nodeAt(flow,path)?.record}); };
   // A CHECK IF / branch gate names the record it checks, inline, as a possessive lead ("the Hardware Asset's …")
   // so the user can SEE and SWITCH which source node the condition applies to. Shown when 2+ records are in scope
@@ -10961,10 +10999,11 @@ function App() {
     open(e.currentTarget, scope.map(r=>({id:r.id,label:r.label})),
       (i)=>{ const r=scope.find(x=>x.id===i.id); update(path,{ record:i.id, recMod:r?r.module:undefined }); },
       "Which record?", {noSearch:true, selected:(condSubjectRec(path,node)||{}).id}); };
+  const condSubjShown = (path) => { const sc = recordsInScope(path); return sc.length>=2 || (sc.length===1 && sc[0].from!=="trigger"); };
   const condSubjectEls = (path, node) => {
     const scope = recordsInScope(path); if(!scope.length) return null;
     if (!(scope.length>=2 || scope[0].from!=="trigger")) return null; // only the trigger record → implicit
-    const rec = condSubjectRec(path, node) || scope[scope.length-1];
+    const rec = condSubjectRec(path, node) || defRec(scope);
     const label = rec.label || "the record"; // already "the X"
     if (scope.length<2) return <><Word>{label}'s</Word>{" "}</>; // single non-trigger source → static lead
     return <><Slot tone="cond" value={label+"'s"} open={openSlot===`${pathKey(path)}:subj`} dataAnchor={`subj:${node.id}`} onClick={(e)=>pickCondSubject(path,node,scope,e)} />{" "}</>;
@@ -10982,14 +11021,14 @@ function App() {
     if (id==="close")   return { verb:"close",  tpl:" {record}" };
     if (id==="add_relation") return { verb:"add", tpl:" a relation from {record} to {relmod}" }; // v8: module is a sentence blank (no drawer)
     if (id==="add_task") return { verb:"add", tpl:" a task to {record}" };
-    if (id==="ask_approval") return { verb:"ask for Approval", tpl:" on {record}" };
+    if (id==="ask_approval") return { verb:"ask for approval", tpl:" on {record}" };
     if (id==="request_signature") return { verb:"request Signature", tpl:" on {record}" };
     // v8 (user 2026-10-13): the node-based "Select Source Node" lives in the sentence for these three too
     if (id==="run_approval") return { verb:"run approval workflow", tpl:" on {record}" };
     if (id==="run_plugin")   return { verb:"run a Plugin", tpl:" on {record}" };
     if (id==="http_request") return { verb:"make an HTTP request / webhook", tpl:" for {record}" }; // v8 (user 2026-10-13): which record the approval is for
     // v8: the blanks read left → right in FILL order (record → app → integration, user 2026-10-12); {verb} = the action slot
-    if (id==="execute_integration") return { verb:"execute", tpl:"for {record}{comma}in {arg} {verb} {integ}" };
+    if (id==="execute_integration") return { verb:"execute", tpl:"{integ} about {record} in {arg}", noVerb:true }; // "post a message about the Incident in Slack" (user 2026-12-08)
     // Create deployment (v8): the SOURCE record is a conscious pick (like add_relation) and the sentence reads
     // the drawer's config back — "create a Deployment to install 3 packages for the Incident".
     if (id==="create_deployment") { const d = node.data || {}; const n = (d.packages||[]).length;
@@ -11032,14 +11071,14 @@ function App() {
     // relmod slot (add_relation, v8): the module the record is related to — click opens the module popup
     const relEl = <Slot tone="action" value={node.relModule} placeholder="a module" open={openSlot===`${k}:relmod`} dataAnchor={`rmod:${node.id}`} onClick={(e)=>pickRelModule(path, e.currentTarget)} />;
     // integ slot (execute_integration, v8): which integration of the chosen app — click opens that app's list
-    const integEl = <Slot tone="action" value={node.integration} placeholder="an integration" open={openSlot===`${k}:integ`} dataAnchor={`integ:${node.id}`} onClick={(e)=>pickIntegration(path, e.currentTarget)} />;
+    const integEl = <Slot tone="action" value={node.integration ? (INTEG_WORDS[node.integration] || node.integration.toLowerCase()) : null} placeholder="choose an action" open={openSlot===`${k}:integ`} dataAnchor={`integ:${node.id}`} onClick={(e)=>pickIntegration(path, e.currentTarget)} />;
     const parts = sent.tpl.split(/(\{record\}|\{arg\}|\{channel\}|\{pool\}|\{assignval\}|\{relmod\}|\{integ\}|\{verb\}|\{comma\})/).filter(p=>p!=="");
     // the action (verb) slot LEADS the sentence, unless the template places it with {verb} (passive wording)
     const verbEl = <Slot tone="action" value={sent.verb} open={openSlot===`${k}:action`} dataAnchor={`act:${node.id}`} innerRef={(el)=>{ if(el) actionSlotRefs.current[node.id]=el; }} onClick={(e)=>pickAction(path,e)} />;
     const verbInline = sent.tpl.includes("{verb}");
     return (
       <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
-        {!verbInline && verbEl}
+        {!verbInline && !sent.noVerb && verbEl}
         {parts.map((p,pi)=> p==="{record}" ? <React.Fragment key={pi}>{recEl}</React.Fragment>
           : p==="{verb}" ? <React.Fragment key={pi}>{verbEl}</React.Fragment>
           : p==="{comma}" ? <span key={pi} style={{ marginLeft:"-0.375rem", color:"var(--ink-mid)" }}>,</span>
@@ -11127,7 +11166,7 @@ function App() {
       return;
     }
     if (!((def && def.details) || spec)) return;                       // no form → nothing to open
-    // SEND channels + UPDATE skip the "Which record?" step (2026-07-03 fewer-steps flow): the record
+    // SEND channels + UPDATE skip the "Which record?" step (2026-07-03 fewer-steps flow): the record (now the TRIGGER record, defRec, 2026-12-08)
     // defaults to the latest in scope and stays editable as the sentence's record slot — the drawer opens
     // directly. (Other record-acting forms, e.g. add_relation, keep the conscious source pick.)
     if (String(actionId||"").startsWith("send_") || actionId==="update") { setDrawer(nodeId); return; }
@@ -12147,7 +12186,7 @@ function App() {
       const c = node.clauses[ci]; const f = flowFD(node, c.field, path); const rel = f?.type==="date" && isRelDateOp(c.op);
       if (c.mode==="expr") { const sk=`${k}:c${ci}:expr`; return <Slot tone="cond" smartKind="expr" value={exprText(c.expr)} placeholder="expression" open={openSlot===sk} dataAnchor={`cexpr:${node.id}:${ci}`} onClick={()=>openClauseExpr(path,node,ci)} onClear={()=>revertClauseExpr(path,ci,sk)} />; } // whole-clause boolean expression (user 2026-07-23)
       return (<>
-        <Slot tone="cond" value={f?.label} placeholder="a field" open={openSlot===`${k}:c${ci}:field`} dataAnchor={`cond:${node.id}:${ci}`} innerRef={(el)=>{ if(el) condSlotRefs.current[`${node.id}:${ci}`]=el; }} onClick={(e)=>pickClauseField(path,node,ci,e)} />
+        <Slot tone="cond" value={f?.label} placeholder={ci===0 && !lead && condSubjShown(path) ? "field" : "a field"} open={openSlot===`${k}:c${ci}:field`} dataAnchor={`cond:${node.id}:${ci}`} innerRef={(el)=>{ if(el) condSlotRefs.current[`${node.id}:${ci}`]=el; }} onClick={(e)=>pickClauseField(path,node,ci,e)} />
         {c.field && <> <Slot tone="cond" value={c.op} placeholder="is" open={openSlot===`${k}:c${ci}:op`} dataAnchor={`cop:${node.id}:${ci}`} onClick={(e)=>pickClauseOp(path,node,ci,e)} /> </>}
         {c.field && rel
           ? <> <Slot tone="cond" value={c.value} placeholder="0" open={openSlot===`${k}:c${ci}:value`} dataAnchor={`cval:${node.id}:${ci}`} innerRef={(el)=>{ if(el) valueSlotRefs.current[`${node.id}:${ci}`]=el; }} onClick={(e)=>pickClauseValue(path,node,ci,e)} /> <Slot tone="cond" value={c.unit||"days"} placeholder="days" open={openSlot===`${k}:c${ci}:unit`} onClick={(e)=>pickClauseUnit(path,ci,e)} /> </>
@@ -12417,7 +12456,7 @@ function App() {
       const c = clauses[ci]; const f = flowFD(node, c.field, path); const rel = f?.type==="date" && isRelDateOp(c.op);
       if (c.mode==="expr") { const sk=`${k}:p${pi}:c${ci}:expr`; return <Slot tone="cond" smartKind="expr" value={exprText(c.expr)} placeholder="expression" open={openSlot===sk} dataAnchor={`pcexpr:${pobj.id}:${ci}`} onClick={()=>openPathExpr(path,node,pi,ci)} onClear={()=>revertPathExpr(path,pi,ci,sk)} />; } // whole-clause boolean expression (user 2026-07-23)
       return (<>
-        <Slot tone="cond" value={f?.label} placeholder="a field" open={openSlot===`${k}:p${pi}:c${ci}:field`} dataAnchor={`pcond:${pobj.id}:${ci}`} innerRef={(el)=>{ if(el) condSlotRefs.current[`${pobj.id}:${ci}`]=el; }} onClick={(e)=>pickPathField(path,node,pi,ci,e)} />
+        <Slot tone="cond" value={f?.label} placeholder={ci===0 && pi===0 && condSubjShown(path) ? "field" : "a field"} open={openSlot===`${k}:p${pi}:c${ci}:field`} dataAnchor={`pcond:${pobj.id}:${ci}`} innerRef={(el)=>{ if(el) condSlotRefs.current[`${pobj.id}:${ci}`]=el; }} onClick={(e)=>pickPathField(path,node,pi,ci,e)} />
         {c.field && <> <Slot tone="cond" value={c.op} placeholder="is" open={openSlot===`${k}:p${pi}:c${ci}:op`} dataAnchor={`pcop:${pobj.id}:${ci}`} onClick={(e)=>pickPathOp(path,node,pi,ci,e)} /> </>}
         {c.field && rel
           ? <> <Slot tone="cond" value={c.value} placeholder="0" open={openSlot===`${k}:p${pi}:c${ci}:value`} dataAnchor={`pval:${pobj.id}:${ci}`} innerRef={(el)=>{ if(el) valueSlotRefs.current[`${pobj.id}:${ci}`]=el; }} onClick={(e)=>pickPathValue(path,node,pi,ci,e)} /> <Slot tone="cond" value={c.unit||"days"} placeholder="days" open={openSlot===`${k}:p${pi}:c${ci}:unit`} onClick={(e)=>pickPathUnit(path,node,pi,ci,e)} /> </>
@@ -12643,7 +12682,7 @@ function App() {
                     onMouseEnter={(e)=>{ e.currentTarget.style.background="var(--pop-hover)"; e.currentTarget.style.boxShadow="var(--shadow-sm)"; }}
                     onMouseLeave={(e)=>{ e.currentTarget.style.background="var(--panel)"; e.currentTarget.style.boxShadow="none"; }}
                     className="mt-2.5 flex items-center gap-3 rounded-xl border px-3 py-2.5 cursor-pointer transition-all max-w-[420px]"
-                    style={{ borderColor:"var(--border2)", background:"var(--panel)" }}>
+                    style={{ borderColor:"var(--rdy-bd)", background:"var(--panel)" }}>
                     <span className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold shrink-0" style={{background:"var(--avatar-bg)", color:"var(--avatar-fg)"}}>{initials}</span>
                     <span className="flex flex-col min-w-0 flex-1 gap-0.5">
                       <span className="text-[length:var(--fs-13)] font-medium leading-tight truncate" style={{color:"var(--text)"}}>{node.arg}</span>
@@ -14078,13 +14117,18 @@ function App() {
               : (()=>{ const isC = dnode.action==="create";
                   const segs = dnode.action==="add_task"   // v8: "Add a task to the Incident with Task start date as … · Subject as …"
                     ? [{t:"Add a task to the"},{t:(dModName||"record"),em:true},{t:"with"}]
-                    : [{t:isC?"Create a":"Update the"},{t:(isC?(dnode.arg||"record"):(dModName||"record")),em:true},{t:isC?"with":"— set"}];
-                  if (dGate) segs.push({t:dGate.label,em:true},{t:"to"}, dGateVal ? {t:dGateVal,em:true} : {t:"a value",dim:true});
+                    // Create reads "Create a Service Request from [a catalog item] with Priority as High" (user 2026-12-08 — was
+                    // "Create a Service Request with Service catalog to a value"); article follows the module ("an Incident")
+                    : isC ? [{t:"Create "+moduleArticle(dnode.arg||"record")},{t:(dnode.arg||"record"),em:true}, ...(dGate ? [] : [{t:"with"}])]
+                    : [{t:"Update the"},{t:(dModName||"record"),em:true},{t:"— set"}];
+                  const gateBlank = dGate ? (/catalog/i.test(dGate.label) ? "a catalog item" : moduleArticle(dGate.label)+" "+dGate.label.toLowerCase()) : "";
+                  if (dGate) segs.push(...(isC ? [{t:"from"}, dGateVal ? {t:dGateVal,em:true} : {t:gateBlank,dim:true}]
+                                               : [{t:dGate.label,em:true},{t:"to"}, dGateVal ? {t:dGateVal,em:true} : {t:"a value",dim:true}]));
                   const rows2 = dfields.length ? dfields : (dGate ? [] : [{}]);
-                  rows2.forEach((fv,i)=>{ if(i>0 || dGate) segs.push({t:"·"});
+                  rows2.forEach((fv,i)=>{ if (isC && dGate && i===0) segs.push({t:"with"}); else if(i>0 || dGate) segs.push({t:"·"});
                     const fd = fv.field && recFields.find(x=>x.id===fv.field); const fvv = toggleVal(fd, fv.value); const val = valueDisplay(fvv); const valFull = valueDisplay(fvv, true); // [S1] {ref}/{expr}/array/literal; text-based → 3-word cap, full on hover
                     segs.push(fd ? {t:fd.label,em:true} : {t:"field",dim:true});
-                    segs.push({t: dnode.action==="add_task" ? "as" : "to"});
+                    segs.push({t: (dnode.action==="add_task" || isC) ? "as" : "to"});
                     segs.push(val ? {t:val, em:true, full:(valFull && valFull!==val)?valFull:undefined} : {t:"a value",dim:true}); });
                   return segs; })();
             return (
@@ -15207,7 +15251,7 @@ function App() {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">{cards}</div></div>))}
           </div></div>);
       })()}
-      {pop && <Popover key={openInsertKey || pop.anchorKey || undefined} anchor={pop.anchor} anchorKey={pop.anchorKey} items={pop.items} flat={pop.flat} title={pop.title} inputType={pop.inputType} below={pop.below} initVal={pop.initVal} noSearch={pop.noSearch} footer={pop.footer} wide={pop.wide} matchWidth={pop.matchWidth} back={pop.back} help={pop.help} solidIcons={pop.solidIcons} selected={pop.selected} itemsAsNodes={pop.itemsAsNodes} initActive={pop.initActive} choices={pop.choices} smart={pop.smart} duration={pop.duration} moduleMorph={pop.moduleMorph} searchPlaceholder={pop.searchPlaceholder} clearOnPick={pop.clearOnPick} onQueryEnter={pop.onQueryEnter} topSlot={pop.topSlot} listHeader={pop.listHeader} vp={pop.vp} pickVer={pickVer} settleHover={pop.settleHover} offsetX={pop.offsetX} source={pop.source} onHelp={setRailHelp} onViewMore={(id)=>{ close(); setRefSel(id); setRefOpen(true); }} hideHelp={tourActive} noHover={tourActive} onPick={pop.onPick} onActive={pop.onActive} onClose={close} onSoftCancel={()=>{ dropPreviewGhost(); if (replaceRef.current) replaceRef.current = null; setSplitPreviewKey(null); }}/>}
+      {pop && <Popover key={openInsertKey || pop.anchorKey || undefined} anchor={pop.anchor} anchorKey={pop.anchorKey} items={pop.items} flat={pop.flat} title={pop.title} inputType={pop.inputType} below={pop.below} initVal={pop.initVal} noSearch={pop.noSearch} footer={pop.footer} wide={pop.wide} matchWidth={pop.matchWidth} back={pop.back} help={pop.help} solidIcons={pop.solidIcons} selected={pop.selected} itemsAsNodes={pop.itemsAsNodes} initActive={pop.initActive} choices={pop.choices} smart={pop.smart} duration={pop.duration} moduleMorph={pop.moduleMorph} searchPlaceholder={pop.searchPlaceholder} clearOnPick={pop.clearOnPick} onQueryEnter={pop.onQueryEnter} topSlot={pop.topSlot} listHeader={pop.listHeader} vp={pop.vp} pickVer={pickVer} settleHover={pop.settleHover} offsetX={pop.offsetX} source={pop.source} onHelp={setRailHelp} onViewMore={(id)=>{ close(); setRefSel(id); setRefOpen(true); }} hideHelp={tourActive} noHover={tourActive} onPick={(i, idx) => { if (i && i._sub) { autoSubRef.current = i._sub; return pop.onPick({ ...i, id:"condition" }, idx); } return pop.onPick(i, idx); }} onActive={pop.onActive} onClose={close} onSoftCancel={()=>{ dropPreviewGhost(); if (replaceRef.current) replaceRef.current = null; setSplitPreviewKey(null); }}/>}
 
       {/* Use-case full description popup */}
       {ucPopup && isUsecase && USECASE_META[activeModule] && (
@@ -15334,7 +15378,7 @@ function App() {
           {EMBED && (()=>{ const off = exprEdit ? 640 : (drawer||refOpen||savePanel||helpOpen) ? (sideW+10) : 0;
             const pl = placing && detached.find(x=>x.id===placing);
             return (<>
-              {!dtLock && <DetachTray pieces={detached.map(dtView)} ver={dtVer} folded={trayFolded} right={off+12} unfoldFrom={dtUnfold}
+              {!dtLock && dtRail!=="3" && <DetachTray pieces={detached.map(dtView)} ver={dtVer} folded={trayFolded} right={off+12} unfoldFrom={dtUnfold}
                 onDelete={dtDelete} onFold={dtFold} targetsFor={dtTargets} onHoverTarget={dtHighlight} onPick={dtPick} onDrag={dtDrag} dragged={dtDragged} />}
               {pl && <div data-nf="dt-banner" role="status" style={{ transform:`translateX(calc(-50% - ${off/2}px))` }}>
                 <div className="dt-bt"><b>Where should “{dtShort(dtCap(dtLine(pl.items[0])))}” go?</b>

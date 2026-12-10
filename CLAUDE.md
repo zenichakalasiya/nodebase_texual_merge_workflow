@@ -607,6 +607,24 @@ Functional edits made inside V8 (all in `linear/index.html`):
   over the page (`html.lab aside[data-nf=side]`, skin 38).
 - **Content (Send email)**: the reply toolbar sits inside the writing box via
   the `cbar` hook (`data-rt`, skin 43).
+- **Default record** (user 2026-12-08): a step or IF with no record picked uses
+  the TRIGGER's record (`defRec()`), not the newest one in scope; newest only
+  when there is no trigger record (periodic). An IF that names its record
+  reads "IF the Incident's field" while empty (`condSubjShown`).
+- **Execute app integration** reads "post a message about the Incident in
+  Slack": the integration leads (`INTEG_WORDS`, `noVerb`), no "execute" slot.
+  "ask for approval" is lowercase.
+- **Step search** (user 2026-12-08): step rows carry `keywords` (if / else,
+  branch, merge, wait, loop…); `addMenuFlat` adds search-only "IF / Else" and
+  "Branching" rows (`_sub`) — the Popover wrapper runs the menu's own "Add
+  condition" pick and `autoSubRef` answers its chooser. `popMatch`: 1–2 letter
+  words match only at a word start. The Popover clears its search when its
+  title changes.
+- **One card style on the canvas**: the Assign value card (`entityFieldCtrl`
+  with an `avcard:` key, `data-nf="avcard"`) is drawn like the step summary
+  card — white, rounded-xl, green `--rdy-bd` border once set, no chevron.
+- **Create summary** (sidebar): "Create a Service Request from [a catalog
+  item] with Priority as High".
 - **Search highlight** in every list popup is yellow (`SEARCH_MARK`, `#FDE68A`).
 - **List popup spacing / tint** (shared `Popover`, user 2026-12-08): the FIRST
   group header sits right under the title (`pt-0`, later headers `pt-2.5`,
@@ -664,9 +682,16 @@ Functional edits made inside V8 (all in `linear/index.html`):
     the sentence (`data-nf="trig-note"`) and in the popup;
   - interval "every {iv} starting from {date} at {time}" (its time = the
     first run, like the real product's one Start At; Popover `duration`);
-  - cron "on a custom schedule" + a white card under it (`data-nf=
-    "cron-card"`, `cronPlain()`); the popup has a live reading + the
-    crontab.guru link (Popover `below:"cron"`).
+  - cron "on a custom schedule {cron}" — the expression is a blank in the
+    sentence (user 2026-12-10; the white card under it is gone), hover =
+    `cronPlain()` in words. Its popup is its own 400px layout (Popover
+    `below:"cron"`, `data-nf="cron-pop"`): big monospace field, ONE help line
+    under it (the format + an example; the live reading once typed — no
+    per-part boxes), an underlined "Build an expression with Crontab Guru"
+    link with an external-link icon, + Apply; Apply /
+    Enter only with 5 parts.
+  - A space between two blanks (`{prec} {sched}`) is kept by `Template` —
+    before 2026-12-10 the blanks ran together ("recordson").
   Time and start date are TWO blanks ("at {time} starting from {date}", user
   2026-12-08 — was one "a date and time" `start` blank); Once's "once" is the
   `sched` blank itself (`SCHED_ALL` = Once + `SCHED_OPTS`; picking switches the
@@ -717,6 +742,9 @@ the stacked container on the right instead of staying on the canvas.
   pieces "from Node view" (`nd_1..3`: Send Email · IF/Else · Wait + HTTP) so
   it can be reviewed; the real Node → Linear link is NOT built (the views
   hold separate workflows; deferred by the user).
+- **Detach 3 · No detach** (user 2026-12-10): no detached cards at all — the
+  stack is hidden (`dtRail==="3"` skips `DetachTray`) and there are no detach
+  icons; the sample pieces stay in the doc, so switching back shows them again.
 - **Detach 1 · On rails** (kept for reference): icons ONLY on connector
   rails, never on single steps, IF rows or Branch / Else pills. A **gap
   icon** (InsertZone, `[data-iz=key] [data-nf=dt-trash]`, next to Add step)

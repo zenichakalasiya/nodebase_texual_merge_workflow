@@ -1,70 +1,80 @@
-# Handoff — 2026-12-08 15:14
+# Handoff — 2026-12-10 17:02
 
 ## Read first
 
-In `CLAUDE.md`, read these parts under "Linear view":
-- **"Periodic triggers read RUNS for…"**: the time and date are separate blanks again, "once" is now a clickable schedule blank, and switching a trigger asks first when steps would be removed.
-- **"List popup spacing / tint"**: the shared popup spacing changed for every list popup.
+In `CLAUDE.md`, under "Linear view", read these bullets:
+- "Default record", "Execute app integration", "Step search", "One card style on the canvas" and "Create summary": the fixes from the UX Review.
+- "Periodic triggers read RUNS for…": the cron part changed (the expression is a blank in the sentence now, and its popup was redone).
+- The Detach section: there is a new "Detach 3 · No detach" option.
 
-All builder changes are in `linear/index.html`.
+The builder changes are in `linear/index.html`. The Detach option is also in `workflow-chrome.js`.
 
 ## What we worked on this session
 
-1. Re-checked the developer build against the old audit and marked every item's status in the audit artifact.
-2. Brought the "Periodic Trigger Sentences" artifact's wording into our Linear view.
-3. Added a switch-trigger confirm, and cleaned up the spacing and tint of the list popups.
+1. Fixed the findings the user picked from the "Workflow Builder UX Review" artifact, and updated the artifact.
+2. Redid the cron trigger: removed the card under the sentence and cleaned up the popup.
+3. Added a third Detach design option.
 
 ## Completed
 
-**Audit artifact "Workflow Builder UI Audit"** (https://claude.ai/artifact/HSkqy31aYnNBTx52EKF2CE):
-- Each of the 84 items now has a status: 8 fixed, 22 partly fixed, 38 still open, 3 changed in our design, 13 not re-checked.
-- Added a status filter, a "Re-checked 7 Dec" summary and 9 new dev-build issues, with 31 screenshots.
+**UX Review fixes** (artifact https://claude.ai/artifact/NwZcNGRTVmPxrM3JCttvxh now shows 15 resolved):
+- Steps with no record picked default to the trigger's record (`defRec`).
+- An IF that names its record reads "IF the Incident's field" (`condSubjShown`).
+- Wording fixes:
+  - Slack: "post a message about the Incident in Slack" (`INTEG_WORDS`, `noVerb`).
+  - Approval: "ask for approval", now lowercase.
+- Step search:
+  - These words now find steps: if, IF / Else, else, condition, branch, merge, wait, loop.
+  - IF / Else and Branching show up as their own results, and picking one opens its field list.
+  - 1–2 letter words only match at the start of a word, so "if" no longer finds "notification".
+- The Assign card on the canvas now looks like the step summary card: white, green border, no chevron.
+- The Create summary reads "Create a Service Request from [a catalog item] with … as …".
+- Removed from the artifact: "Slack step has no verb" and "Views hold separate workflows".
 
-**Periodic sentences** (matching https://claude.ai/artifact/Nq5n3xFomZRB6wzAJnqhXT):
-- `triggerView()`: Once = "for [records] [once] on [a date] at [a time]".
-- Daily / Weekly / Monthly = "… at [a time] starting from [a date]".
-- Interval = "… starting from [a date] at [a time]".
-- The day-of-month blank reads "which day".
-- "once" is the schedule blank (`SCHED_ALL`). Picking from it switches the trigger between Once and Every time period, and records / time / date stay filled in (`updateTrigger`).
+**Cron:**
+- The sentence reads "for records on a custom schedule [a cron expression]". The white card under it is gone.
+- Hovering over the filled blank shows the meaning in words.
+- The popup is 400px wide and has:
+  - one large fixed-width field;
+  - one help line, which shows the meaning in words once you type and turns red if there aren't 5 parts;
+  - an underlined link "Build an expression with Crontab Guru" with an external-link icon;
+  - Apply. Apply and Enter only work with 5 parts.
 
-**Switch confirm** (`commitTrigger`):
-- Changing a record event to a schedule (or a schedule to a record event) asks first when steps follow the trigger.
-- Wording: "Switch to a schedule?" (or "Switch to a record event?"), "N steps after the trigger will be removed.", buttons Remove steps / Keep trigger.
-- One Undo restores the trigger and its steps. Undo and Redo also end the guided chain; before that, Undo could add a stray "choose an action" step.
+**Spacing:**
+- `Template` now keeps the space between two blanks. Before, every schedule sentence read "recordson".
 
-**Popups:**
-- The first group label sits right under the title.
-- Smaller gap between a group label and its rows.
-- Lighter selected tint.
+**Detach 3 · No detach** (in the top bar's Detach switch):
+- Hides the stack of detached cards.
+- Shows no detach icons.
+- The default is still Detach 2.
 
-**Trigger help:**
-- "Archived" no longer says "soft-deleted".
-
-**UX Review artifact** (https://claude.ai/artifact/NwZcNGRTVmPxrM3JCttvxh):
-- Removed "Switch warning is vague" and "Two black buttons of equal weight".
-- Updated the resolved note for the trigger switch.
-
-**Tested:** with Playwright, with no console errors.
+**Tested:** every item above was checked with Playwright, with no console errors.
 
 ## In progress
 
-Nothing mid-flight.
+Nothing is half-done.
 
 ## Next steps
 
-- The user may want a **Yearly** schedule ("every year on … at … starting from …"). It is not in the artifact or the build; ask first.
-- Not yet reviewed in depth, in both builds: Split path, Merge, the Node view sidebars, dark theme, and our own build node by node.
-- 13 audit items were not re-checked in the dev build: Version history, Publish, Wait until, the Dynamic tab, the And / Or menu, the created / archived trigger, and the SMS / WhatsApp / Teams / Webhook / Archive / Signature / Approval sidebars.
+- Not checked yet:
+  - a Create summary with extra fields filled in;
+  - other sentences outside triggers that have two blanks next to each other (they should now get a space);
+  - the cron popup in the dark theme.
+- From the earlier handoff, still open:
+  - The user may want a **Yearly** schedule. Ask first.
+  - Split path, Merge, the Node view sidebars and the dark theme haven't been reviewed in depth.
+  - 13 audit items weren't re-checked in the dev build.
 
 ## Decisions made
 
-- The periodic sentences follow the artifact exactly. Time and date are separate blanks again, replacing the single `start` blank.
-- Switching between a record event and a schedule now removes the steps after confirming, as the dev build does but with clearer wording. The user asked for this.
-- The popup spacing and tint changes apply to every list popup, not only Wait, so all popups stay consistent.
+- The cron expression is a blank in the sentence, not a card. The user asked for this.
+- The cron popup has no per-part boxes, only one help line. The user asked for this.
+- "No detach" only hides the cards and keeps the sample pieces in the doc, so switching back shows them again.
+- "Search can't find the step names" was fixed by filtering, not by ranking: short words must match the start of a word. Matches are not ranked "whole words first".
 
 ## Gotchas & notes
 
-- Standalone `linear/index.html?embed=1` shows a "Maybe later" welcome modal. Playwright scripts must close it first.
-- `.audit-r7/` holds the dev-build screenshots and is now in `.gitignore`.
-- The demo server and its address must never go into the repo or the public artifacts.
-- On the dev server, work only in an unsaved draft and always end with Cancel.
+- Patch scripts run through bash can lose `\s` in regexes. Check after patching, or use the Edit tool.
+- Standalone `linear/index.html?embed=1` shows a "Maybe later" modal. Playwright scripts must close it first.
+- In the cron popup, a Playwright `keyboard.type` after clicking the blank didn't reach the field. Use `fill()`.
+- Keep the internal demo server address out of the repo and the artifacts.
