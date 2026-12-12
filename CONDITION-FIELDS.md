@@ -1,5 +1,7 @@
 # Condition rows: key · operator · value (Linear workflow)
 
+> Final wording (2026-12-11): durations put the unit in the value ("status has been Open for more than 4 hours"); dates "is between next 4 to 5 days" / "is exactly 7 days ahead"; plural fields "are empty"; tags "includes any of / all of · are empty · are present"; Yes / No "is equal to". See CLAUDE.md for the full list.
+
 Every **condition row** in the Linear builder reads as one sentence:
 
 > **the {record}'s {key}** &nbsp; **{operator}** &nbsp; **{value}**
@@ -30,10 +32,10 @@ The picker titles read **Which field** → **Comparison** → the value. "Use an
 | Key type | Operators (default first) | Value | Node-based product (same type) |
 |---|---|---|---|
 | **List** (enum) | is · is not (escalation / support levels and parent module: + is blank · is not blank) | Pick one or more. Several read with slashes: *priority is Urgent / Low / Medium* (first 3, then +N). "is one of" was removed on 10 Dec 2026 | In · Not In |
-| **Single choice** (select) | is · is not (Yes / No fields: is) | Pick exactly one | In · Not In (Yes / No: Equal) |
+| **Single choice** (select) | is · is not (Yes / No fields: is equal to) | Pick exactly one | In · Not In (Yes / No: Equal) |
 | **Text** | is · is not · contains · starts with · ends with · is blank · is not blank | Typed text; "contains" takes several (" / "). IP address / host name: "is / is not" take several too | Equals · Not Equals · Start With · End With · Contains · Is Blank · Is Not Blank |
 | **Number** (and durations) | is · is not · is greater than · is less than (durations: + is between) | A number; "is between [a] and [b]" takes two | Equals · Not Equals · Greater than · Less than |
-| **Date** | is on · is later than · is earlier than · is before · is after · is between · is within the next / last · is exactly … from now / ago · is between … from now / ago · is blank · is not blank | A date; two dates for "is between"; a number + unit for within / exactly; two numbers + unit for "is between … from now / ago" | Less than · Greater than · Before · Between · Exactly Next / Last · Within Next / Last · Between Next / Last |
+| **Date** | is on · is later than · is earlier than · is before · is after · is between · is within the next / last · is exactly … ahead / back · is between next / last · is blank · is not blank | A date; two dates for "is between"; a number + unit for within / exactly; two numbers + unit for "is between next / last" | Less than · Greater than · Before · Between · Exactly Next / Last · Within Next / Last · Between Next / Last |
 | **Multi-value** (tags, watchers, used by, cc emails, roles, business services on Release, custom scope) | includes any of · includes all of · includes none of · is empty · is not empty | Pick one or more. "includes any of" / "includes none of" join with " / ": *tags includes any of vip / major +2*; "includes all of" joins with commas. "is empty" takes no value | Match Any · Match All · Is Empty · Is Not Empty |
 
 Every value can also be **Dynamic** (a field from an earlier step) or an **Expression**, from the value popup's tabs.

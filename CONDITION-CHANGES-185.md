@@ -25,7 +25,7 @@ Single-select lists were not touched. Comparison + playground: the "Condition fi
 | Date | Within Next / Last | is within the next / last [7] [days] |
 | Date | Exactly Next / Last | is exactly [7] [days] from now / ago |
 | Date | Between Next / Last | is between [2] and [7] [days] from now / ago |
-| Yes / No | Equal | is (Yes / No); "is not" removed |
+| Yes / No | Equal | is equal to (Yes / No); "is not" removed |
 | Attachment | Is Empty / Is Not Empty | an attachment is missing / present |
 | Flag (Overdue) | no operator | IF overdue (no operator, no value) |
 | Multi-value | Any Member or All Members Exist | includes any of (values join with " / ") |
@@ -285,17 +285,17 @@ Single-select lists were not touched. Comparison + playground: the "Condition fi
 
 | Module | Field (ours) | Removed | Added |
 |---|---|---|---|
-| Request | spam | is not | — |
-| Request | VIP request | is not | — |
-| Request | first response status | is not | — |
-| Request | resolution status | is not | — |
-| Request | first time contact resolution | is not | — |
-| Request | feedback received | is not | — |
-| Request | OLA violated | is not | — |
+| Request | spam | is, is not | is equal to |
+| Request | VIP request | is, is not | is equal to |
+| Request | first response status | is, is not | is equal to |
+| Request | resolution status | is, is not | is equal to |
+| Request | first time contact resolution | is, is not | is equal to |
+| Request | feedback received | is, is not | is equal to |
+| Request | OLA violated | is, is not | is equal to |
 | Request | an attachment | is not | — |
 | Request | overdue | is, is not | — |
-| Problem | known error | is not | — |
-| Hardware Asset | geo location tracking | is not | — |
+| Problem | known error | is, is not | is equal to |
+| Hardware Asset | geo location tracking | is, is not | is equal to |
 | Hardware Asset | an attachment | is not | — |
 | Software Asset | an attachment | is not | — |
 | Non-IT Asset | an attachment | is not | — |
@@ -305,21 +305,21 @@ Single-select lists were not touched. Comparison + playground: the "Condition fi
 
 | Module | Field (185) | Our field | Operators |
 |---|---|---|---|
-| Request | Summary Generated | summary_generated | is |
-| Problem | Resolution Status | resolution_status | is |
+| Request | Summary Generated | summary_generated | is equal to |
+| Problem | Resolution Status | resolution_status | is equal to |
 | Problem | Attachment | attachment | is |
 | Problem | Overdue | overdue |  |
-| Change | Resolution Status | resolution_status | is |
+| Change | Resolution Status | resolution_status | is equal to |
 | Change | Attachment | attachment | is |
 | Change | Overdue | overdue |  |
-| Release | Resolution Status | resolution_status | is |
+| Release | Resolution Status | resolution_status | is equal to |
 | Release | Attachment | attachment | is |
 | Release | Overdue | overdue |  |
 | Task | Attachment | attachment | is |
 | Asset Movement | Attachment | attachment | is |
-| User | Guest User | guest_user | is |
-| User | Verified User | verified_user | is |
-| User | Blocked | blocked | is |
+| User | Guest User | guest_user | is equal to |
+| User | Verified User | verified_user | is equal to |
+| User | Blocked | blocked | is equal to |
 
 ## Multi-value: 2 fields added, 13 changed
 

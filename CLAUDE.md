@@ -649,11 +649,30 @@ Functional edits made inside V8 (all in `linear/index.html`):
   manufacturer (Hardware / CMDB) is a pick list. Overdue = `flag:true` ("IF overdue", no operator). All 371 match. Words: Equal→is (date: is on), Greater / Less Than→is greater / less than (date:
   **is later / earlier than** — kept apart from Before / After on the user's choice), Between→is between [a] and [b],
   Exactly / Between Next·Last→"is exactly [7] [days] from now / ago", "is between [2] and [7] [days] from now / ago",
-  Is Blank→is blank; Yes / No = "is" only; multi-value = **includes any of / includes all of / includes none of**.
+  Is Blank→is blank; Yes / No (Boolean) = "is equal to" only (user 2026-12-11: "spam is equal to Yes"; old docs' "is" shows as it via `opShown`); multi-value = **includes any of / includes all of / includes none of**.
   `valKind` / `opClass` / `DATE_TAIL` drive the value shape (range = second blank `value2`, `pickClauseValue2` /
   `pickPathValue2`); `opPatchClause` clears the value when the op's shape changes; `f.many` = "is / is not" take
   several typed values (IP address, host name). Per-field log: `CONDITION-CHANGES-185.md`. Asset Movement now maps
   to `ASSET_MOVEMENT_COND` (it used to fall into `ASSET_COND`).
+- **Final wording, round 2** (user + Viram, Keya and the UX team, 2026-12-11; `FINAL_WORDS` + `applyFinal`, generated,
+  right before `conditionFieldsFor`; they win over `OPS185`): durations carry the unit in the VALUE, never in the field
+  name ("status has been Open for more than [4] hours", "incident took between [2] and [24] hours to resolve" —
+  `f.unit` / `f.tail`, `opTail`; ops "more than / less than / between"); dates read "is between next [4] to [5] days",
+  "is between last …", "is exactly [7] days ahead / back" (`nop()` maps the old "from now / ago" ops, `BREL_OPS`);
+  plural fields use "are" (watchers / cc emails / business services / roles "are empty"); tags = includes any of /
+  includes all of / are empty / are present; used by = includes / excludes any of / excludes all of; every Yes / No
+  field reads "incident's spam is equal to Yes" (`poss`); multi-select dropdown values join with " / " (`f.slash`);
+  "is blank" can swap the field's words (`blankLabel`: "active support end date is blank"). The field menu shows
+  "incident took … to resolve" so the two "took" fields differ.
+  Approved as reading well (2026-12-12): tags includes any of / all of, "request's VIP request is equal to Yes",
+  "IF overdue". Still flagged odd, on purpose: "is not No escalation" double negatives and "… status is equal to Within
+  SLA" (and "user's guest user / verified user", not yet decided). The artifact's Sentence check tab holds the list.
+- **Record sources are numbered (Option A, user 2026-12-11)**: Get steps are tagged Get 1, Get 2… on the canvas
+  (`getNumOf`, flow order); `recordsInScope` gives each source `num` / `name` / `src`; the "Which record?" popup
+  rows read "1. Incident (trigger)", "2. Incident (Get 1)", "4. Incident (Create)" under one helper line (`REC_HELP`,
+  `recHelpTop`, `recItems`); with 2+ sources the filled blank reads "the Incident[2]" (superscript, `recChip`,
+  `data-nf="rec-n"`) and its tooltip says "[2] Incident · Get 1" + the helper line. One source = no number.
+  Spec: the "Which Request? Naming record sources" claude.ai artifact (A marked final).
 - **Search highlight** in every list popup is yellow (`SEARCH_MARK`, `#FDE68A`).
 - **List popup spacing / tint** (shared `Popover`, user 2026-12-08): the FIRST
   group header sits right under the title (`pt-0`, later headers `pt-2.5`,
