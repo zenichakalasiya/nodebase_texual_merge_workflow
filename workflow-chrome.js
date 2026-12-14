@@ -184,6 +184,7 @@
         /* Loading skeleton FINALISED on 2 · Step by step (user 2026-11-12, Version 2) — its switch is gone; the Skeleton button still previews it */
         /* Trigger design (user 2026-11-18): 1 = two triggers (field changes · gets activity) · 2 = one sentence for both — Linear only */
         + `<label class="email-ver" id="dtRailVer" data-tip="Detach — design option"><select id="dtRailSel" aria-label="Detach design option"><option value="2">Detach 2 · Container only</option><option value="1">Detach 1 · On rails</option><option value="3">Detach 3 · No detach</option></select></label>`
+        + `<label class="email-ver" id="loopVer" data-tip="Loop — design option"><select id="loopVerSel" aria-label="Loop design option"><option value="1">Loop 1 · Source / Attribute</option><option value="2">Loop 2 · One list</option></select></label>`
         + `<label class="email-ver" id="trigVer" hidden data-tip="Record-update trigger — design option"><select id="trigVerSel" aria-label="Trigger design option"><option value="1">Trigger 1 · Two triggers</option><option value="2">Trigger 2 · One sentence</option></select></label>`
         /* Skeleton 4 · Loader brought back for review (user 2026-11-18) — Step by step stays the default */
         + `<label class="email-ver skel-ver" id="skelVer" hidden data-tip="Loading skeleton — design option"><select id="skelVerSel" aria-label="Loading skeleton design option"><option value="2">Skeleton 2 · Step by step</option><option value="4">Loader 4 · Run</option><option value="5">Loader 5 · Packet</option><option value="6">Loader 6 · Build</option><option value="7">Loader 7 · Ring</option></select></label>`
@@ -525,6 +526,8 @@
     });
     const drSel = $('#dtRailSel');
     drSel.addEventListener('change', () => linearSend({ wf:'dtrail', v: drSel.value }));
+    const lvSel = $('#loopVerSel');
+    lvSel.addEventListener('change', () => linearSend({ wf:'loopver', v: lvSel.value }));
     const tvSel = $('#trigVerSel');
     tvSel.addEventListener('change', () => linearSend({ wf:'trigver', v: tvSel.value }));
     const skSel = $('#skelVerSel');   // picking a design shows it straight away (held on screen)
@@ -549,6 +552,7 @@
         linearSend({ wf:'popver', v: $('#popVerSel').value });
         linearSend({ wf:'dtver', v: '1' });
         linearSend({ wf:'trigver', v: $('#trigVerSel').value });
+        linearSend({ wf:'loopver', v: $('#loopVerSel').value });
         linearSend({ wf:'dtrail', v: $('#dtRailSel').value });
         if(isLinear()) linearFrame.focus();
       } else if(m.wf === 'lock'){

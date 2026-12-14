@@ -673,6 +673,17 @@ Functional edits made inside V8 (all in `linear/index.html`):
   `recHelpTop`, `recItems`); with 2+ sources the filled blank reads "the Incident[2]" (superscript, `recChip`,
   `data-nf="rec-n"`) and its tooltip says "[2] Incident · Get 1" + the helper line. One source = no number.
   Spec: the "Which Request? Naming record sources" claude.ai artifact (A marked final).
+- **Loop = "LOOP for each item in …"** (user 2026-12-14): "for each item" is plain text, never a blank. Two designs behind
+  the top bar's **Loop** switch (`#loopVerSel`, message `wf:'loopver'`, `LOOP_V`): **Loop 1 · Source / Attribute** (DEFAULT —
+  the user wants to keep that choice as a blank): "in [source] [Incidents from Get 1]" / "in [attribute] [watchers of the
+  Incident[1]]" — the second popup only lists what fits the first pick ("Which records?" / "Which field?"), one choice =
+  filled in; **Loop 2 · One list**: one blank, popup "Which list?" + helper line, two groups: **Records** (was "Source" — each earlier Get: "2. Incidents
+  (Get 1)" → reads "Incidents from Get 1", `listKind:"source"`, `listSource`) and **Values in a field** (was "Attribute" —
+  multi-value fields of each record in scope: "watchers of the Incident[1]", `listKind:"field"`, `listRec`, `listField`).
+  A loop over records adds "this Incident" to `recordsInScope` for every step inside it (`from:"loop"`, no number,
+  "3. this Incident (Loop)" in the record popup) and `defRec` picks it first, so steps read "update this Incident",
+  "CHECK IF this Incident's priority…". Old "repeat until / N times" loops read their words as plain text; the demo and
+  gallery loops are for-each now. Not built: steps acting on "this watcher" for a field loop.
 - **Search highlight** in every list popup is yellow (`SEARCH_MARK`, `#FDE68A`).
 - **List popup spacing / tint** (shared `Popover`, user 2026-12-08): the FIRST
   group header sits right under the title (`pt-0`, later headers `pt-2.5`,
@@ -907,7 +918,7 @@ sets `skel-v4` + `ld4…ld7`; each loader is an `.ldo.ldoN` svg in both views.
 Picking one holds it on screen. Designs 1 and 3 still exist but aren't
 listed. All grey except blue. No loading text (screen-reader label only).
 
-**Design switches:** Skeleton / loader, Trigger and Detach (above) are live review switches; defaults Skeleton 2 · Step by step, Trigger 1 · Two triggers, Detach 2 · Container only. Version 2 (2026-11-12) finalised **Text field
+**Design switches:** Skeleton / loader, Trigger, Detach and Loop (above) are live review switches; defaults Skeleton 2 · Step by step, Trigger 1 · Two triggers, Detach 2 · Container only, Loop 1 · Source / Attribute. Version 2 (2026-11-12) finalised **Text field
 B** (Editor in popup) and **Detach 1 · Panel** — their switches were removed;
 the top bar sends `textver:'B'` / `dtver:'1'` on frame ready, which are also
 the Linear view's own defaults. The **Popup** switch is hidden (V1 always).

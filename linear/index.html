@@ -673,7 +673,7 @@ const EMBED_DEMO_DOC = {
         { id:"e_br", kind:"branch", paths:[
           { id:"e_b1", combiner:"and", clauses:[{ field:"priority", op:"is", value:"High" }], children:[
             { id:"e_ap", kind:"action", action:"ask_approval" },
-            { id:"e_lp", kind:"loop", mode:"until", clauses:[{ field:"status", op:"is", value:"Resolved" }], children:[
+            { id:"e_lp", kind:"loop", mode:"forEach", itemLabel:"item", sourceLabel:null, children:[
               { id:"e_w1", kind:"delay", mode:"for", amount:30, unit:"minutes", hours:"calendar" },
               { id:"e_pl", kind:"action", action:"run_plugin" } ] } ] },
           { id:"e_b2", combiner:"and", clauses:[{ field:"priority", op:"is", value:"Medium" }], children:[
@@ -724,7 +724,7 @@ const GALLERY_DEMO_DOC = {
     { id:"g_m", kind:"merge", num:1, wait:"any", deadline:{ amount:15, unit:"minutes" }, feeders:["g_b1","g_b2"],
       success:{ id:"g_msx", children:[ { id:"g_s3", kind:"action", action:"assign", arg:"the requester" } ] },
       otherwise:{ id:"g_mto", children:[ { id:"g_s4", kind:"action", action:"assign", arg:"the IT Head" } ] } },
-    { id:"g_l", kind:"loop", mode:"until", clauses:[{ field:"status", op:"is", value:"Resolved" }],
+    { id:"g_l", kind:"loop", mode:"forEach", itemLabel:"item", sourceLabel:null,
       children:[ { id:"g_s5", kind:"action", action:"assign", arg:"the escalation team" } ] },
   ],
 };
@@ -1059,6 +1059,9 @@ const actOptions = (mod) => { const out = []; let g = null; ACTIVITY.filter(a =>
 // ── V2 (user 2026-11-18): ONE trigger for fields AND activity — "When a {record} gets {what}"; a field reads
 //    "gets its {field} changed [from {from} to {to}]". Picked with the top bar's Trigger switch (window.__trigV2).
 let TRIG_V2 = false;
+// Loop design (user 2026-12-14, top bar "Loop" switch, message wf:'loopver'): "1" = Source / Attribute blank, then the list
+// blank (default) · "2" = one list blank with both groups.
+let LOOP_V = "1";
 const updOptions = (mod) => [{ header:"Fields" }, ...triggerFieldsFor(mod || "Request").map(f => ({ id:"f:"+f.id, label:f.label })),
   ...actOptions(mod)];
 const trigMenuFor = (arr) => !TRIG_V2 ? arr : arr.flatMap(it => it.id==="changed" ? [{ id:"updated", label:"When a record gets an update", icon:I.fieldEdit, keywords:"update updated change changes modify edit field value activity reply note task merge spam convert summary" }] : it.id==="activity" ? [] : [it]);
@@ -1523,7 +1526,8 @@ const REL_MODULES = ["Hardware Asset","Software Asset","Non-IT Asset","CMDB"];
 // KEYS offered by the "Select key" dropdown (the platform's key list; same for every integration for now).
 // the record a step acts on / a condition checks when none was picked: the TRIGGER's record (user 2026-12-08 — was the
 // newest record in scope, so "send an email about the Service Request" after a Create). No trigger record (periodic) → newest.
-const defRec = (scope) => scope.find(r=>r.from==="trigger") || scope[scope.length-1];
+// Inside a loop over records (user 2026-12-14) the default is the loop's record, "this Incident".
+const defRec = (scope) => scope.find(r=>r.from==="loop") || scope.find(r=>r.from==="trigger") || scope[scope.length-1];
 // Execute app integration reads as a sentence: "post a message about the Incident in Slack" (user 2026-12-08)
 const INTEG_WORDS = { "Send message":"post a message", "Post message":"post a message", "Create channel":"create a channel", "Invite user to channel":"invite a user to a channel",
   "Create team":"create a team", "Add member":"add a member", "Create issue":"create an issue", "Update issue":"update an issue", "Add comment":"add a comment",
@@ -7868,6 +7872,7 @@ function App() {
       else if (m.wf === "textver" && ["A","B","C","D"].includes(m.v)) setTextVer(m.v);
       else if (m.wf === "dtver" && ["1","2"].includes(m.v)) setDtVer(m.v);
       else if (m.wf === "dtrail" && ["1","2","3"].includes(m.v)) setDtRail(m.v);   // 3 = No detach: no detached cards at all (user 2026-12-10)
+      else if (m.wf === "loopver" && ["1","2"].includes(m.v)) { LOOP_V = m.v; setPop(null); setOpenSlot(null); setLoopVer(m.v); }   // Loop design (user 2026-12-14)
       else if (m.wf === "trigver" && ["1","2"].includes(m.v)) { TRIG_V2 = m.v==="2"; setPop(null); setOpenSlot(null); setTrigVer(m.v); }   // Trigger design: 1 two triggers · 2 one sentence (user 2026-11-18)
       else if (m.wf === "dtcancel" && dtCancel.current) dtCancel.current();   // a click outside the Linear view unpicks a picked piece (user 2026-11-12)   // Detach design: 1 Panel · 2 Popover (user 2026-11-05)
       else if (m.wf === "popver" && ["1","2"].includes(m.v)) { setPop(null); setOpenSlot(null); setPopVer(m.v); }
@@ -7894,6 +7899,7 @@ function App() {
   // (e.g. the removed "do this…" opener) whose 0×0 rect would leave a popover unable to position.
   const isVisibleEl = (el) => { if(!el || !el.getBoundingClientRect) return false; const r = el.getBoundingClientRect(); return r.width>0 || r.height>0; };
   const firstVisibleEl = (...els) => els.find(isVisibleEl) || null;
+  const [loopVer, setLoopVer] = useState("1");   // re-render when the Loop switch flips (LOOP_V)
   const [trigVer, setTrigVer] = useState("1");   // re-render when the Trigger switch flips (TRIG_V2 is read by the menus)
   const [trigPreview, setTrigPreview] = useState(null);   // the hovered trigger sentence, shown in the trigger row (user 2026-11-17)
   const close = () => { dropPreviewGhost(); setPop(null); setTrigPreview(null); setOpenSlot(null); setBranchMenuPath(null); setSmartPreview(null); setSplitPreviewKey(null); if (replaceRef.current) replaceRef.current = null; };
@@ -11020,11 +11026,12 @@ function App() {
   // the record-source popup: "1. Request (trigger)", "2. Service Request (Get 1)"… with ONE helper line on top
   const REC_HELP = "Pick the step this record comes from. Its number shows next to the record in the sentence.";
   const recHelpTop = <div data-nf="rec-help" className="px-3 pt-0.5 pb-2 text-[length:var(--fs-12)] leading-snug" style={{color:"var(--muted)"}}>{REC_HELP}</div>;
-  const recSubOf = (r) => r.from==="trigger" ? "The record that started this workflow" : r.from==="get" ? "Fetched in " + r.src : "Created in an earlier step";
-  const recItems = (scope) => scope.map(r=>({ id:r.id, label:`${r.num}. ${r.name} (${r.src})`, sub:recSubOf(r) }));
+  const recSubOf = (r) => r.from==="trigger" ? "The record that started this workflow" : r.from==="get" ? "Fetched in " + r.src : r.from==="loop" ? `Each ${r.name} from ${r.of}, one at a time` : "Created in an earlier step";
+  const recItems = (scope) => scope.map(r=>({ id:r.id, label: r.from==="loop" ? `${r.num}. this ${r.name} (Loop)` : `${r.num}. ${r.name} (${r.src})`, sub:recSubOf(r) }));
   // the filled record blank: "the Request" + a superscript [n] (only with 2+ sources); the tooltip names the step
   const recChip = (scope, recId) => { const r = scope.find(x=>x.id===recId) || (scope.length ? defRec(scope) : null); if (!r) return { v:null, tip:null };
     if (scope.length<2) return { v:r.label, tip:null };
+    if (r.from==="loop") return { v:r.label, tip:`this ${r.name} = each ${r.name} from ${r.of}, one at a time` };
     return { v:<>the {r.name}<sup data-nf="rec-n" style={{fontSize:"0.62em",marginLeft:"1px",color:"var(--accent2)",fontWeight:600}}>[{r.num}]</sup></>, tip:`[${r.num}] ${r.name} · ${r.src}
 ${REC_HELP}` }; };
   const recordsInScope = (path) => {
@@ -11044,6 +11051,12 @@ ${REC_HELP}` }; };
     recs.forEach((r,i)=>{ r.num = i+1; r.name = r.module;
       r.src = r.from==="trigger" ? "trigger" : r.from==="get" ? `Get ${getNumOf(r.id)}` : (nCreate>1 ? `Create ${++ci}` : "Create");
       if (r.from==="get" && getCount[r.module]>1) r.label = `the ${r.module} (${r.src})`; });
+    // inside a loop over records (user 2026-12-14): the record of the current round, "this Incident" — the default
+    // for every step in the loop (defRec). The innermost enclosing loop wins.
+    let lp = null; for (let j=1; j<path.length; j++){ const pre = path.slice(0,j); if (typeof pre[pre.length-1]!=="number") continue;
+      const a = nodeAt(flow, pre); if (a && a.kind==="loop" && a.listKind==="source" && a.listSource) lp = a; }
+    if (lp){ const src = recs.find(r=>r.id===lp.listSource);
+      if (src) recs.push({ id:"__loop:"+lp.id, label:`this ${src.module}`, module:src.module, name:src.module, from:"loop", num:recs.length+1, src:"Loop", of:src.src }); }
     return recs;
   };
   // Render a clause value: a smart REFERENCE → "the {record}'s {field}", an EXPRESSION → its text,
@@ -11109,8 +11122,7 @@ ${REC_HELP}` }; };
     const rec = condSubjectRec(path, node) || defRec(scope);
     const label = rec.label || "the record"; // already "the X"
     if (scope.length<2) return <><Word>{label}'s</Word>{" "}</>; // single non-trigger source → static lead
-    return <><Slot tone="cond" value={<>the {rec.name}<sup data-nf="rec-n" style={{fontSize:"0.62em",marginLeft:"1px",color:"var(--accent2)",fontWeight:600}}>[{rec.num}]</sup>'s</>} tip={`[${rec.num}] ${rec.name} · ${rec.src}
-${REC_HELP}`} open={openSlot===`${pathKey(path)}:subj`} dataAnchor={`subj:${node.id}`} onClick={(e)=>pickCondSubject(path,node,scope,e)} />{" "}</>;
+    return <><Slot tone="cond" value={rec.from==="loop" ? `this ${rec.name}'s` : <>the {rec.name}<sup data-nf="rec-n" style={{fontSize:"0.62em",marginLeft:"1px",color:"var(--accent2)",fontWeight:600}}>[{rec.num}]</sup>'s</>} tip={recChip(scope, rec.id).tip} open={openSlot===`${pathKey(path)}:subj`} dataAnchor={`subj:${node.id}`} onClick={(e)=>pickCondSubject(path,node,scope,e)} />{" "}</>;
   };
   // Record-acting actions read as a SENTENCE with the record embedded in the verb phrase. When there's only
   // one record source (the trigger), the record is implicit (no slot, reads "the {module}"); when 2+ sources
@@ -13119,18 +13131,9 @@ ${REC_HELP}`} open={openSlot===`${pathKey(path)}:subj`} dataAnchor={`subj:${node
         const typeWord = mode==="until" ? "repeat until" : mode==="times" ? "repeat" : "for each";
         // v8: "for each item" is the ONLY loop type now → a locked, prefilled (disabled-look) value, not a dropdown.
         // Legacy "repeat until" / "repeat N times" loops keep the clickable type slot so they can be switched back.
-        const typeSlot = mode==="forEach" ? (
-          <span title="Loops always run for each item in a list" aria-disabled="true"
-            className="inline-flex items-center self-center rounded-md px-1.5 font-medium select-none"
-            style={{ background:"var(--panel2)", border:"1px solid var(--border2)", color:"var(--muted)", cursor:"not-allowed", lineHeight:1.6 }}>
-            for each item
-          </span>
-        ) : (
-          <Slot value={typeWord} open={openSlot===sk("type")} onClick={slotOpen("type", [
-            {id:"forEach", label:"for each item in a list"},
-            // v8: "repeat until a condition" / "repeat a set number of times" removed from the picker (existing loops still render)
-          ],(x)=>update(path, x.id==="until" ? { mode:x.id, clauses:(node.clauses&&node.clauses.length)?node.clauses:[{ field:null, op:"is", value:null }] } : { mode:x.id }), "Loop type", {noSearch:true, selected:mode})} />
-        );
+        // the loop type is plain sentence text after the LOOP tag — never a blank or a locked box (user 2026-12-14).
+        // "for each item" is the only loop type now; old "repeat until" / "repeat N times" loops just read their words.
+        const typeSlot = <Word>{mode==="forEach" ? "for each item" : typeWord}</Word>;
         // "repeat until" flows its FIRST condition INLINE right after the type word (like CHECK IF's lead), filling the
         // row to the node width and WRAPPING the overflow down (opts.headOnly). Any EXTRA and/or conditions do NOT go in
         // the loop node — they render as plain rows BELOW it (loopRestConds, opts.restOnly). "for each" / "repeat N
@@ -13141,37 +13144,57 @@ ${REC_HELP}`} open={openSlot===`${pathKey(path)}:subj`} dataAnchor={`subj:${node
           <span className="self-center inline-flex flex-wrap items-baseline gap-x-1.5" style={{ minHeight:`${HEAD}px` }}>
             {typeSlot}
             {mode==="forEach" && (()=>{
-              // v8: "for each item in {source | attribute} {value}" — an explicit pick (replaces auto-deriving the Get above).
-              //  · source    → a 2nd blank: a record from the previous steps (recordsInScope: trigger + any Get/Create above)
-              //  · attribute → a DYNAMIC value only (the reference drill) — there are no specific values to type here
-              const kind = node.listKind || null;
+              // "for each item in [list]" (user 2026-12-14, option A): ONE blank, its popup has two groups —
+              //  · RECORDS (was "Source"): the records an earlier Get step fetched → "Incidents from Get 1"; steps inside the
+              //    loop then act on "this Incident" (recordsInScope adds it, defRec picks it)
+              //  · VALUES IN A FIELD (was "Attribute"): a multi-value field of a record in scope → "watchers of the Incident[1]"
+              // Old loops with an attribute reference (listVal) still show it, and re-pick through this popup.
               const scope = recordsInScope(path);
               const vKey = sk("lval"), vAnchor = `lval:${node.id}`;
-              const pickSource = (el)=>{ setOpenSlot(vKey);
-                open(el, scope.map(r=>({ id:r.id, label:r.label })), (x)=>update(path, { listSource:x.id }), "Which record?",
-                  { noSearch:true, selected:node.listSource, ...(el ? {} : { anchorKey:vAnchor }) }); };
-              const pickAttr = (el)=>{ const commit = (v)=>update(path, { listVal:v });
-                openSmartRef(path, vKey, el, el ? null : vAnchor, (ref)=>commit({ref}),
-                  { refOnly:true, onExpression: ()=>openExprBuilder(commit, node.listVal, "Attribute", scope, vKey) }); };
-              const pickKind = (e)=>{ setOpenSlot(sk("lkind"));
+              const plural = (m) => /(s|x|ch|sh)$/i.test(m) ? m+"es" : /[^aeiou]y$/i.test(m) ? m.slice(0,-1)+"ies" : m+"s";
+              const gets = scope.filter(r=>r.from==="get");
+              const multiOf = (r) => (conditionFieldsFor(r.module)||[]).filter(f=>f.multi);
+              const art = (r) => r.from==="loop" ? "this" : "the";
+              const LIST_HELP = "Pick the records or values to go through, one at a time.";
+              const recItemsL = [
+                ...(gets.length ? gets.map(r=>({ id:"r:"+r.id, label:`${r.num}. ${plural(r.name)} (${r.src})`, sub:"Each record fetched in " + r.src }))
+                                : [{ id:"__noget", label:"No Get step above", disabled:true, sub:"Add a Get records step first to go through records" }]) ];
+              const fieldItemsL = [ ...scope.flatMap(r=>{ const fs = multiOf(r); return fs.length ? [ { header:`Values in a field · ${r.from==="loop" ? "this "+r.name+" (Loop)" : r.num+". "+r.name+" ("+r.src+")"}` },
+                    ...fs.map(f=>({ id:`f:${r.id}:${f.id}`, label:f.label, sub:`Each value in the ${r.name}'s ${f.label}` })) ] : []; }) ];
+              // Loop 1: the Source / Attribute blank decides which group the list blank offers (and its words)
+              const v1 = LOOP_V==="1";
+              const kind = node.listKind==="source" ? "source" : (node.listKind==="field" || node.listKind==="attribute") ? "attribute" : null;
+              const itemsFor = (k) => v1 ? (k==="attribute" ? fieldItemsL : recItemsL) : [ { header:"Records" }, ...recItemsL, ...fieldItemsL ];
+              const fieldOnly = fieldItemsL.filter(i=>!i.header && !i.disabled);
+              const commit = (x) => { if (x.id.startsWith("r:")) update(path, { listKind:"source", listSource:x.id.slice(2), listRec:null, listField:null, listVal:null });
+                else { const [, rid, fid] = x.id.match(/^f:(.+):([^:]+)$/); update(path, { listKind:"field", listRec:rid, listField:fid, listSource:null, listVal:null }); } };
+              const curId = node.listKind==="source" && node.listSource ? "r:"+node.listSource : node.listKind==="field" ? `f:${node.listRec}:${node.listField}` : null;
+              const pickList = (e, k = kind) => { const el = e ? e.currentTarget : null; setOpenSlot(vKey);
+                open(el, itemsFor(k), commit, v1 ? (k==="attribute" ? "Which field?" : "Which records?") : "Which list?", { noSearch: itemsFor(k).length<12, topSlot:<div data-nf="rec-help" className="px-3 pt-0.5 pb-2 text-[length:var(--fs-12)] leading-snug" style={{color:"var(--muted)"}}>{LIST_HELP}</div>,
+                  selected:curId, ...(el ? {} : { anchorKey:vAnchor }) }); };
+              const sup = (r) => scope.length>=2 && r.from!=="loop" ? <sup data-nf="rec-n" style={{fontSize:"0.62em",marginLeft:"1px",color:"var(--accent2)",fontWeight:600}}>[{r.num}]</sup> : null;
+              let disp = null, tip;
+              if (node.listKind==="source" && node.listSource){ const r = scope.find(x=>x.id===node.listSource);
+                if (r){ disp = `${plural(r.name)} from ${r.src}`; tip = `[${r.num}] ${r.name} · ${r.src} — each record it fetched, one at a time\n${LIST_HELP}`; } }
+              else if (node.listKind==="field" && node.listField){ const r = scope.find(x=>x.id===node.listRec); const f = r && multiOf(r).find(x=>x.id===node.listField);
+                if (r && f){ disp = <>{f.label} of {art(r)} {r.name}{sup(r)}</>; tip = `${f.label} of ${art(r)} ${r.name} · ${r.from==="loop" ? "Loop" : r.src} — each value, one at a time\n${LIST_HELP}`; } }
+              const legacy = !disp && node.listKind==="attribute" && node.listVal!=null;
+              const pickKind = (e) => { setOpenSlot(sk("lkind"));
                 open(e.currentTarget, [
-                  { id:"source",    label:"Source",    sub:"the records from a previous step" },
-                  { id:"attribute", label:"Attribute", sub:"a field's value from a previous step" },
+                  gets.length ? { id:"source", label:"Source", sub:"Go through the records an earlier Get step fetched" } : { id:"source", label:"Source", disabled:true, sub:"Add a Get records step above to go through records", hint:"No Get step above" },   // no source above → disabled (user 2026-12-14)
+                  { id:"attribute", label:"Attribute", sub:"Go through the values in one field, like watchers or tags" },
                 ], (x)=>{ const fresh = x.id!==kind;
-                  // only ONE record in scope → the source is prefilled, no "Which record?" popup
-                  const auto = x.id==="source" && scope.length===1 ? { listSource:scope[0].id } : {};
-                  update(path, { listKind:x.id, ...(fresh ? { listSource:null, listVal:null } : {}), ...auto });
-                  if (auto.listSource) return;
-                  requestAnimationFrame(()=> x.id==="source" ? pickSource(null) : pickAttr(null)); },   // chain straight into the 2nd blank
+                  const pool = x.id==="source" ? recItemsL.filter(i=>!i.disabled) : fieldOnly;
+                  const auto = pool.length===1 ? pool[0] : null;   // only one choice → filled in, no second popup
+                  update(path, fresh ? { listKind: x.id==="source" ? "source" : "field", listSource:null, listRec:null, listField:null, listVal:null } : {});
+                  if (auto) { requestAnimationFrame(()=>commit(auto)); return; }
+                  if (fresh || !curId) setTimeout(()=>pickList(null, x.id), 60); },
                   "Loop over", { noSearch:true, selected:kind }); };
-              const srcLabel = node.listSource ? ((scope.find(r=>r.id===node.listSource)||{}).label || null) : null;
-              const valDisp = kind==="source" ? srcLabel : (node.listVal!=null ? valueDisplay(node.listVal, openSlot===vKey) : null);
               return (<>
                 <Word>in</Word>
-                <Slot value={kind} placeholder="source or attribute" open={openSlot===sk("lkind")} onClick={pickKind} />
-                {kind && <Slot value={valDisp} smartKind={kind==="attribute" ? smartKindOf(node.listVal) : undefined}
-                  placeholder={kind==="source" ? "a record" : "a value"} open={openSlot===vKey} dataAnchor={vAnchor}
-                  onClick={(e)=> kind==="source" ? pickSource(e.currentTarget) : pickAttr(e.currentTarget)} />}
+                {v1 && <Slot value={kind} placeholder="source or attribute" open={openSlot===sk("lkind")} onClick={pickKind} />}
+                {(!v1 || kind) && <Slot value={legacy ? valueDisplay(node.listVal, false) : disp} tip={tip} smartKind={legacy ? smartKindOf(node.listVal) : undefined}
+                  placeholder={v1 ? (kind==="attribute" ? "a field" : "the records") : "a list"} open={openSlot===vKey} dataAnchor={vAnchor} onClick={(e)=>pickList(e)} />}
               </>);
             })()}
             {mode==="times" && <>
